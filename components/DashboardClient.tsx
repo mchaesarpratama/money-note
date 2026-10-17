@@ -1533,11 +1533,14 @@ export function DashboardClient() {
       />
 
       {/* Modal Edit Transaksi */}
-      <EditTransactionModal
-        transaction={editingTx}
-        onClose={() => setEditingTx(null)}
-        onSaved={fetchTransactions}
-      />
+      {editingTx && (
+        <EditTransactionModal
+          key={editingTx.id}
+          transaction={editingTx}
+          onClose={() => setEditingTx(null)}
+          onSaved={fetchTransactions}
+        />
+      )}
     </div>
   );
 }

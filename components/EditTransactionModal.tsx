@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { Save, X } from "lucide-react";
 import {
   CATEGORIES,
@@ -51,6 +51,22 @@ export function EditTransactionModal({
   const [catatan, setCatatan] = useState(transaction?.catatan ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (transaction) {
+      setMerchant(transaction.merchant ?? "");
+      setTotalStr(transaction.total ? String(transaction.total) : "");
+      setDateTimeLocal(
+        transaction.tanggal_jam
+          ? toJakartaDateTimeLocalValue(transaction.tanggal_jam)
+          : ""
+      );
+      setKategori(transaction.kategori ?? "Makanan");
+      setJenis(transaction.jenis ?? "struk_belanja");
+      setCatatan(transaction.catatan ?? "");
+      setError(null);
+    }
+  }, [transaction]);
 
   if (!transaction) return null;
 
