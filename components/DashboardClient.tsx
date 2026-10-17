@@ -1243,7 +1243,7 @@ export function DashboardClient() {
               <div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-emerald-100 text-xs font-semibold">
                   <Wallet className="w-3.5 h-3.5" />
-                  <span>Sisa Uang Riil (Saldo Kas)</span>
+                  <span>Saldo</span>
                 </div>
                 <div className="mt-2 flex items-center gap-2.5">
                   <div className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">
