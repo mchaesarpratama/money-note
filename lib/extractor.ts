@@ -16,7 +16,7 @@ export const LineItemSchema = z.object({
 });
 
 /**
- * Skema Zod utama untuk memvalidasi output JSON dari provider AI (Gemini).
+ * Skema Zod utama untuk memvalidasi tiap objek transaksi dari provider AI.
  */
 export const ExtractedReceiptZodSchema = z.object({
   merchant: z.string().trim().min(1, "Nama merchant wajib terisi"),
@@ -37,7 +37,6 @@ export type ValidatedReceiptPayload = z.infer<typeof ExtractedReceiptZodSchema>;
 export interface ExtractionResult {
   merchant: string;
   total: number;
-  /** Disimpan/dikembalikan dalam ISO 8601 (UTC untuk DB, dan bisa ditampilkan di Asia/Jakarta) */
   tanggal_jam: string;
   kategori: Category;
   item: Array<{ nama: string; harga: number }>;
@@ -49,10 +48,6 @@ export interface ExtractionResult {
   percobaan: number;
 }
 
-/**
- * Interface modular agar provider ekstraksi gambar mudah diganti
- * (misal: dari Gemini Flash ke OpenAI Vision, Claude, atau OCR lokal).
- */
 export interface ReceiptExtractorProvider {
   readonly name: string;
   extractRawJson(
@@ -85,38 +80,51 @@ export class ExtractorError extends Error {
   }
 }
 
-const EXTRACTION_PROMPT = `Kamu adalah asisten akuntansi Indonesia yang sangat teliti membaca foto struk belanja dan screenshot bukti transfer bank/e-wallet Indonesia (BCA, Mandiri Livin, BRImo, BNI, SeaBank, Jago, GoPay, OVO, Dana, ShopeePay, QRIS, Indomaret, Alfamart, SPBU, restoran, dll).
+const EXTRACTION_PROMPT = `Kamu adalah asisten akuntansi Indonesia yang sangat ahli dan teliti membaca:
+1. Foto struk kasir fisik / nota belanja (Indomaret, Alfamart, SPBU, restoran, toko, dll.)
+2. Bukti transfer tunggal (screenshot pop-up m-Banking / e-wallet transfer berhasil)
+3. SCREENSHOT DAFTAR MUTASI REKENING / RIWAYAT TRANSAKSI E-BANKING (seperti daftar "Semua transaksi" BCA, Mandiri, BRImo, BNI, GoPay, OVO, ShopeePay, Dana, dll.) yang memuat BANYAK transaksi sekaligus dalam satu gambar.
 
-Ekstrak data dari gambar ini dan kembalikan HANYA JSON murni (tanpa markdown block) dengan struktur persis berikut:
+TUGAS UTAMA:
+Ekstrak SEMUA transaksi pengeluaran (yang bertanda minus '-' atau pembayaran QRIS / transfer uang keluar / top up / belanja / biaya admin) yang ada di gambar ini.
+Kembalikan HANYA JSON murni (tanpa markdown code fence) dengan format persis:
 {
-  "merchant": "Nama toko/merchant atau nama penerima transfer (string)",
-  "total": 25000,
-  "tanggal_jam": "2026-10-17T14:30:00+07:00",
-  "kategori": "Makanan",
-  "item": [
-    { "nama": "Nama barang/item", "harga": 15000 }
-  ],
-  "jenis": "struk_belanja",
-  "catatan": "Catatan singkat, nomor ref, atau metode pembayaran",
-  "gambar_buram": false
+  "transaksi": [
+    {
+      "merchant": "Nama toko / nama penerima / nama merchant QRIS / nama tujuan top up",
+      "total": 42000,
+      "tanggal_jam": "2026-10-16T12:00:00+07:00",
+      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Lainnya",
+      "item": [
+        { "nama": "Nama item jika ada", "harga": 20000 }
+      ],
+      "jenis": "struk_belanja | transfer",
+      "catatan": "Catatan singkat, nomor ref, atau metode (misal: Pembayaran QRIS / Top Up GoPay)",
+      "gambar_buram": false
+    }
+  ]
 }
 
 ATURAN WAJIB:
-1. "total": HARUS angka bulat Rupiah (integer) tanpa titik/koma desimal. Contoh: tertulis "Rp 25.000,00" atau "25,000" -> tulis 25000. Ambil GRAND TOTAL / TOTAL BAYAR (termasuk pajak/biaya admin jika ada).
-2. "tanggal_jam": Format ISO 8601 dengan zona waktu Asia/Jakarta (+07:00), contoh "2026-10-17T14:30:00+07:00". Jika di struk hanya ada tanggal tanpa jam, gunakan jam "12:00:00+07:00". Jika tanggal SAMA SEKALI tidak terlihat atau tidak ada di gambar, isi dengan null.
-3. "kategori": Wajib pilih SATU yang paling tepat dari daftar ini:
-   - "Makanan" (restoran, warung, kopi, makanan/minuman, kafe, bakery)
-   - "Transportasi" (bensin, SPBU, parkir, tol, ojek online, tiket kereta/pesawat, servis kendaraan)
-   - "Belanja" (minimarket, supermarket, pakaian, marketplace, kebutuhan rumah)
-   - "Tagihan" (listrik PLN, air, internet, pulsa, BPJS, cicilan, pajak)
-   - "Hiburan" (bioskop, game, langganan streaming, rekreasi)
-   - "Kesehatan" (apotek, rumah sakit, klinik, obat, vitamin)
-   - "Pendidikan" (buku, kursus, sekolah, alat tulis)
-   - "Transfer" (bukti transfer antar rekening/e-wallet yang tidak menyebutkan pembelian spesifik)
-   - "Lainnya" (jika tidak masuk kategori di atas)
-4. "jenis": Pilih "struk_belanja" untuk nota/struk fisik/kasir, atau "transfer" untuk screenshot mutasi/bukti transfer mobile banking/e-wallet/QRIS.
-5. "item": Daftar barang yang dibeli (nama dan harga integer rupiah). Jika bukti transfer tanpa rincian item, kembalikan array kosong [].
-6. "gambar_buram": Isi true JIKA gambar sangat buram, gelap total, atau bukan gambar struk/bukti transaksi sama sekali sehingga merchant dan total tidak bisa dibaca.`;
+1. Jika gambar berupa DAFTAR MUTASI BANYAK TRANSAKSI:
+   - Ekstrak SETIAP baris transaksi pengeluaran (atau transfer) menjadi satu objek di dalam array "transaksi". Jangan hanya mengambil satu!
+   - Jika ada header tanggal (misal: "17 Oktober 2026" atau "16 Oktober 2026"), terapkan tanggal tersebut pada transaksi-transaksi di bawahnya.
+   - Jangan masukkan transaksi yang bertanda plus '+' (uang masuk / transfer masuk) kecuali pengguna meminta semua.
+2. Jika gambar berupa STRUK TUNGGAL atau 1 BUKTI TRANSFER TUNGGAL:
+   - Array "transaksi" cukup berisi 1 objek transaksi saja.
+3. "total": HARUS angka bulat positif Rupiah (integer) tanpa titik/koma desimal dan tanpa tanda minus. Contoh: "-Rp42.000" -> 42000.
+4. "tanggal_jam": Format ISO 8601 dengan offset Asia/Jakarta (+07:00), contoh "2026-10-16T12:00:00+07:00". Jika jam tidak tertulis, gunakan "12:00:00+07:00".
+5. "kategori": Pilih satu yang paling tepat:
+   - "Makanan" (restoran, warung, soto, bakmi, nasi goreng, kafe, kopi, bakery)
+   - "Transportasi" (bensin, SPBU, parkir, tol, ojol, motor, servis)
+   - "Belanja" (minimarket, supermarket, pakaian, laundry, toko ATK, toko buah)
+   - "Tagihan" (listrik PLN, pulsa, internet, BPJS, cicilan, air)
+   - "Hiburan" (bioskop, streaming, game, rekreasi)
+   - "Kesehatan" (apotek, klinik, rumah sakit, obat)
+   - "Pendidikan" (buku, kursus, sekolah, kuliah)
+   - "Transfer" (top up e-wallet seperti GoPay/ShopeePay/OVO/Dana, transfer antar rekening)
+   - "Lainnya" (biaya admin, atau jika tidak termasuk di atas)
+6. "jenis": "struk_belanja" untuk nota kasir fisik, atau "transfer" untuk pembayaran QRIS / transfer bank / e-wallet.`;
 
 /**
  * Implementasi Provider Gemini Flash (Server-side only)
@@ -167,7 +175,7 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
 
     const prompt =
       attempt > 1
-        ? `${EXTRACTION_PROMPT}\n\nPERHATIAN (PERCOBAAN ULANG): Pastikan output HANYA objek JSON valid, field "merchant" tidak kosong, dan "total" adalah integer positif Rupiah.`
+        ? `${EXTRACTION_PROMPT}\n\nPERHATIAN (PERCOBAAN ULANG): Pastikan output HANYA objek JSON dengan property "transaksi" berupa array objek, masing-masing memiliki "merchant" tidak kosong dan "total" integer Rupiah positif.`
         : EXTRACTION_PROMPT;
 
     const imagePart = {
@@ -202,7 +210,6 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
         lastError = err;
         const message = err instanceof Error ? err.message : String(err);
 
-        // Deteksi Rate Limit / Quota Exceeded dari Gemini API
         if (
           message.includes("429") ||
           message.toLowerCase().includes("quota") ||
@@ -215,7 +222,6 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
           );
         }
 
-        // Jika model spesifik tidak ditemukan (404), lanjut ke model cadangan berikutnya
         if (message.includes("404") || message.includes("not found")) {
           continue;
         }
@@ -233,40 +239,16 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
   }
 }
 
-/**
- * Membersihkan teks JSON jika dibungkus markdown code fence dan menormalisasi angka.
- */
-export function parseAndNormalizeRawReceipt(rawText: string): unknown {
-  const cleaned = rawText
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
-    throw new ExtractorError(
-      "Respons AI bukan JSON yang valid (gagal diparse).",
-      "PARSE_ERROR"
-    );
-  }
-
-  if (!parsed || typeof parsed !== "object") {
-    throw new ExtractorError("Struktur JSON kosong atau tidak dikenali.", "PARSE_ERROR");
-  }
-
-  // Normalisasi total jika AI mengembalikan string seperti "Rp 25.000"
-  let normalizedTotal = parsed.total;
+function normalizeSingleReceiptRaw(raw: Record<string, unknown>): Record<string, unknown> {
+  let normalizedTotal = raw.total;
   if (typeof normalizedTotal === "string") {
     const digits = normalizedTotal.replace(/[^\d]/g, "");
     normalizedTotal = digits ? parseInt(digits, 10) : 0;
   } else if (typeof normalizedTotal === "number") {
-    normalizedTotal = Math.round(normalizedTotal);
+    normalizedTotal = Math.round(Math.abs(normalizedTotal));
   }
 
-  // Normalisasi kategori jika huruf kecil/tidak pas
-  let normalizedCategory = parsed.kategori;
+  let normalizedCategory = raw.kategori;
   if (typeof normalizedCategory === "string") {
     const match = CATEGORIES.find(
       (c) => c.toLowerCase() === (normalizedCategory as string).trim().toLowerCase()
@@ -276,14 +258,12 @@ export function parseAndNormalizeRawReceipt(rawText: string): unknown {
     normalizedCategory = "Lainnya";
   }
 
-  // Normalisasi jenis
-  let normalizedJenis = parsed.jenis;
+  let normalizedJenis = raw.jenis;
   if (normalizedJenis !== "struk_belanja" && normalizedJenis !== "transfer") {
-    normalizedJenis = "struk_belanja";
+    normalizedJenis = "transfer";
   }
 
-  // Normalisasi item
-  const rawItems = Array.isArray(parsed.item) ? parsed.item : [];
+  const rawItems = Array.isArray(raw.item) ? raw.item : [];
   const normalizedItems = rawItems
     .map((it) => {
       if (!it || typeof it !== "object") return null;
@@ -302,18 +282,59 @@ export function parseAndNormalizeRawReceipt(rawText: string): unknown {
     .filter((it): it is { nama: string; harga: number } => it !== null);
 
   return {
-    merchant: typeof parsed.merchant === "string" ? parsed.merchant.trim() : "",
+    merchant: typeof raw.merchant === "string" ? raw.merchant.trim() : "",
     total: normalizedTotal,
     tanggal_jam:
-      typeof parsed.tanggal_jam === "string" && parsed.tanggal_jam.trim().length > 0
-        ? parsed.tanggal_jam.trim()
+      typeof raw.tanggal_jam === "string" && raw.tanggal_jam.trim().length > 0
+        ? raw.tanggal_jam.trim()
         : null,
     kategori: normalizedCategory,
     item: normalizedItems,
     jenis: normalizedJenis,
-    catatan: typeof parsed.catatan === "string" ? parsed.catatan.trim() : "",
-    gambar_buram: Boolean(parsed.gambar_buram),
+    catatan: typeof raw.catatan === "string" ? raw.catatan.trim() : "",
+    gambar_buram: Boolean(raw.gambar_buram),
   };
+}
+
+/**
+ * Membersihkan teks JSON dan menormalisasi array transaksi
+ */
+export function parseAndNormalizeRawReceipt(rawText: string): Array<Record<string, unknown>> {
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    throw new ExtractorError(
+      "Respons AI bukan JSON yang valid (gagal diparse).",
+      "PARSE_ERROR"
+    );
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    throw new ExtractorError("Struktur JSON kosong atau tidak dikenali.", "PARSE_ERROR");
+  }
+
+  const root = parsed as Record<string, unknown>;
+  let list: Array<Record<string, unknown>> = [];
+
+  if (Array.isArray(root.transaksi)) {
+    list = root.transaksi as Array<Record<string, unknown>>;
+  } else if (Array.isArray(parsed)) {
+    list = parsed as Array<Record<string, unknown>>;
+  } else if ("merchant" in root || "total" in root) {
+    list = [root];
+  }
+
+  if (list.length === 0) {
+    return [normalizeSingleReceiptRaw(root)];
+  }
+
+  return list.map(normalizeSingleReceiptRaw);
 }
 
 /**
@@ -351,12 +372,6 @@ export async function extractExifTimestamp(
   return null;
 }
 
-/**
- * Menentukan waktu transaksi beserta sumber waktunya:
- * 1. Waktu dari struk/bukti (jika terbaca dan valid)
- * 2. Waktu dari EXIF foto (cadangan pertama)
- * 3. Waktu saat upload (cadangan terakhir)
- */
 export async function resolveTransactionTime(
   extractedIso: string | null | undefined,
   imageBuffer: Buffer,
@@ -384,21 +399,18 @@ export async function resolveTransactionTime(
 }
 
 /**
- * Fungsi utama ekstraksi struk/bukti transfer dengan validasi Zod dan otomatis retry 1 kali
- * jika hasil tidak valid atau field wajib kosong.
+ * Mengekstrak transaksi dari gambar (mendukung 1 struk fisik MAUPUN screenshot mutasi banyak transaksi)
  */
-export async function extractReceiptFromImage(options: {
+export async function extractReceiptsFromImage(options: {
   imageBuffer: Buffer;
   mimeType: string;
   clientExifIso?: string | null;
   provider?: ReceiptExtractorProvider;
-}): Promise<ExtractionResult> {
+}): Promise<ExtractionResult[]> {
   const { imageBuffer, mimeType, clientExifIso } = options;
   const provider = options.provider ?? new GeminiFlashExtractor();
   const uploadTime = new Date();
 
-  // Jika provider adalah GeminiFlashExtractor dan GEMINI_API_KEY belum diisi,
-  // kembalikan kartu perlu diperiksa agar user tetap bisa mengisi manual di localhost
   if (
     provider instanceof GeminiFlashExtractor &&
     !provider.isConfigured()
@@ -409,136 +421,139 @@ export async function extractReceiptFromImage(options: {
       clientExifIso,
       uploadTime
     );
-    return {
-      merchant: "",
-      total: 0,
-      tanggal_jam: resolvedTime.utcIso,
-      kategori: "Lainnya",
-      item: [],
-      jenis: "struk_belanja",
-      catatan: "",
-      sumber_waktu: resolvedTime.sumber_waktu,
-      perlu_diperiksa: true,
-      alasan_periksa:
-        "GEMINI_API_KEY belum diisi di .env.local. Silakan isi data struk secara manual atau tambahkan GEMINI_API_KEY untuk ekstraksi otomatis.",
-      percobaan: 1,
-    };
+    return [
+      {
+        merchant: "",
+        total: 0,
+        tanggal_jam: resolvedTime.utcIso,
+        kategori: "Lainnya",
+        item: [],
+        jenis: "transfer",
+        catatan: "",
+        sumber_waktu: resolvedTime.sumber_waktu,
+        perlu_diperiksa: true,
+        alasan_periksa:
+          "GEMINI_API_KEY belum diisi. Silakan masukkan data manual atau atur kunci API untuk ekstraksi otomatis.",
+        percobaan: 1,
+      },
+    ];
   }
 
-  let lastReason = "";
-  let partialCandidate: Record<string, unknown> | null = null;
-
-  // Maksimal 2 percobaan (1x percobaan awal + 1x retry otomatis sesuai spesifikasi)
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const rawJson = await provider.extractRawJson(imageBuffer, mimeType, attempt);
-      const normalized = parseAndNormalizeRawReceipt(rawJson) as Record<
-        string,
-        unknown
-      >;
-      partialCandidate = normalized;
+      const normalizedList = parseAndNormalizeRawReceipt(rawJson);
 
-      if (normalized.gambar_buram === true) {
-        lastReason =
-          "Gambar terdeteksi buram atau bukan struk/bukti transaksi yang jelas. Mohon periksa angkanya.";
+      const allValid = normalizedList.every((item) => {
+        const v = ExtractedReceiptZodSchema.safeParse(item);
+        return v.success && !item.gambar_buram;
+      });
+
+      if (!allValid && attempt === 1) {
+        continue;
       }
 
-      const validation = ExtractedReceiptZodSchema.safeParse(normalized);
+      const results: ExtractionResult[] = [];
 
-      if (validation.success && !normalized.gambar_buram) {
-        const data = validation.data;
+      for (const item of normalizedList) {
+        const validation = ExtractedReceiptZodSchema.safeParse(item);
         const resolvedTime = await resolveTransactionTime(
-          data.tanggal_jam,
+          typeof item.tanggal_jam === "string" ? item.tanggal_jam : null,
           imageBuffer,
           clientExifIso,
           uploadTime
         );
 
-        return {
-          merchant: data.merchant,
-          total: data.total,
-          tanggal_jam: resolvedTime.utcIso,
-          kategori: data.kategori,
-          item: data.item ?? [],
-          jenis: data.jenis,
-          catatan: data.catatan ?? "",
-          sumber_waktu: resolvedTime.sumber_waktu,
-          perlu_diperiksa: attempt > 1, // Jika baru berhasil setelah retry, tandai agar user mengecek sekilas
-          alasan_periksa:
-            attempt > 1
-              ? "Berhasil diekstrak pada percobaan ke-2. Mohon pastikan angka total sudah sesuai."
-              : undefined,
-          percobaan: attempt,
-        };
+        if (validation.success && !item.gambar_buram) {
+          const data = validation.data;
+          results.push({
+            merchant: data.merchant,
+            total: data.total,
+            tanggal_jam: resolvedTime.utcIso,
+            kategori: data.kategori,
+            item: data.item ?? [],
+            jenis: data.jenis,
+            catatan: data.catatan ?? "",
+            sumber_waktu: resolvedTime.sumber_waktu,
+            perlu_diperiksa: attempt > 1,
+            alasan_periksa:
+              attempt > 1
+                ? "Berhasil diekstrak pada percobaan ke-2. Periksa kembali angkanya."
+                : undefined,
+            percobaan: attempt,
+          });
+        } else {
+          // Parsial fallback untuk item ini
+          const rawTotal =
+            typeof item.total === "number" && item.total > 0
+              ? Math.round(item.total)
+              : 0;
+          results.push({
+            merchant: typeof item.merchant === "string" ? item.merchant : "",
+            total: rawTotal,
+            tanggal_jam: resolvedTime.utcIso,
+            kategori: (item.kategori as Category) || "Lainnya",
+            item: (item.item as Array<{ nama: string; harga: number }>) || [],
+            jenis: (item.jenis as TransactionType) || "transfer",
+            catatan: typeof item.catatan === "string" ? item.catatan : "",
+            sumber_waktu: resolvedTime.sumber_waktu,
+            perlu_diperiksa: true,
+            alasan_periksa:
+              item.gambar_buram === true
+                ? "Gambar buram atau teks tidak terbaca jelas."
+                : "Nama merchant atau total transaksi perlu dilengkapi.",
+            percobaan: attempt,
+          });
+        }
       }
 
-      if (!validation.success) {
-        const fieldErrors = validation.error.issues
-          .map((i) => i.message)
-          .join(", ");
-        lastReason = `Data wajib belum lengkap (${fieldErrors}).`;
+      if (results.length > 0) {
+        return results;
       }
     } catch (err: unknown) {
       if (err instanceof ExtractorError && err.code === "RATE_LIMIT") {
-        // Jangan retry jika sudah terkena rate limit
         throw err;
       }
-      lastReason =
-        err instanceof Error
-          ? err.message
-          : "Gagal memparse respons JSON dari AI.";
+      if (attempt === 2) {
+        throw err;
+      }
     }
   }
 
-  // Jika setelah 1x retry masih gagal validasi atau gambar buram,
-  // kembalikan kartu yang ditandai "perlu_diperiksa = true" dengan data parsial yang berhasil terbaca
   const fallbackTime = await resolveTransactionTime(
-    typeof partialCandidate?.tanggal_jam === "string"
-      ? partialCandidate.tanggal_jam
-      : null,
+    null,
     imageBuffer,
     clientExifIso,
     uploadTime
   );
 
-  const fallbackCategory = CATEGORIES.includes(
-    partialCandidate?.kategori as Category
-  )
-    ? (partialCandidate?.kategori as Category)
-    : "Lainnya";
+  return [
+    {
+      merchant: "",
+      total: 0,
+      tanggal_jam: fallbackTime.utcIso,
+      kategori: "Lainnya",
+      item: [],
+      jenis: "transfer",
+      catatan: "",
+      sumber_waktu: fallbackTime.sumber_waktu,
+      perlu_diperiksa: true,
+      alasan_periksa:
+        "Teks pada gambar tidak dapat diparse dengan lengkap setelah 2x percobaan. Silakan isi manual.",
+      percobaan: 2,
+    },
+  ];
+}
 
-  const fallbackJenis = TRANSACTION_TYPES.includes(
-    partialCandidate?.jenis as TransactionType
-  )
-    ? (partialCandidate?.jenis as TransactionType)
-    : "struk_belanja";
-
-  return {
-    merchant:
-      typeof partialCandidate?.merchant === "string"
-        ? partialCandidate.merchant
-        : "",
-    total:
-      typeof partialCandidate?.total === "number" &&
-      Number.isFinite(partialCandidate.total) &&
-      partialCandidate.total > 0
-        ? Math.round(partialCandidate.total)
-        : 0,
-    tanggal_jam: fallbackTime.utcIso,
-    kategori: fallbackCategory,
-    item: Array.isArray(partialCandidate?.item)
-      ? (partialCandidate.item as Array<{ nama: string; harga: number }>)
-      : [],
-    jenis: fallbackJenis,
-    catatan:
-      typeof partialCandidate?.catatan === "string"
-        ? partialCandidate.catatan
-        : "",
-    sumber_waktu: fallbackTime.sumber_waktu,
-    perlu_diperiksa: true,
-    alasan_periksa:
-      lastReason ||
-      "Sebagian field tidak terbaca dengan yakin setelah 2x percobaan. Mohon periksa dan lengkapi sebelum disimpan.",
-    percobaan: 2,
-  };
+/**
+ * Backward compatibility: mengembalikan transaksi pertama
+ */
+export async function extractReceiptFromImage(options: {
+  imageBuffer: Buffer;
+  mimeType: string;
+  clientExifIso?: string | null;
+  provider?: ReceiptExtractorProvider;
+}): Promise<ExtractionResult> {
+  const list = await extractReceiptsFromImage(options);
+  return list[0];
 }

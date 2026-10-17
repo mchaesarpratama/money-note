@@ -253,17 +253,20 @@ export function DashboardClient() {
           continue;
         }
 
-        const ext = payload.data;
-        const newDraft: DraftReceipt = {
-          draftId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          fileName: file.name || "Foto Struk",
+        const extList = Array.isArray(payload.data) ? payload.data : [payload.data];
+        const newDrafts: DraftReceipt[] = extList.map((ext: any, idx: number) => ({
+          draftId: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 8)}`,
+          fileName:
+            extList.length > 1
+              ? `${file.name} • ${ext.merchant || `Baris ${idx + 1}`}`
+              : file.name || "Foto Struk",
           previewUrl: prepared.previewUrl,
           sizeInfo: `${origKb} KB → ${compKb} KB`,
           merchant: ext.merchant || "",
           total: typeof ext.total === "number" ? ext.total : 0,
           dateTimeLocal: toJakartaDateTimeLocalValue(ext.tanggal_jam),
           kategori: (ext.kategori as Category) || "Lainnya",
-          jenis: (ext.jenis as TransactionType) || "struk_belanja",
+          jenis: (ext.jenis as TransactionType) || "transfer",
           item: Array.isArray(ext.item) ? ext.item : [],
           catatan: ext.catatan || "",
           sumber_waktu: (ext.sumber_waktu as TimeSource) || "upload",
@@ -272,9 +275,12 @@ export function DashboardClient() {
           kategori_diingat: Boolean(ext.kategori_diingat),
           image_hash: ext.image_hash || prepared.sha256,
           duplikat: ext.duplikat,
-        };
+        }));
 
-        setDrafts((prev) => [newDraft, ...prev]);
+        setDrafts((prev) => [...newDrafts, ...prev]);
+        if (newDrafts.length > 1) {
+          showToast(`Berhasil membaca ${newDrafts.length} transaksi dari mutasi`);
+        }
       } catch (err) {
         setUploadError(
           err instanceof Error
