@@ -43,6 +43,13 @@ export const merchantRules = sqliteTable("merchant_rules", {
   updatedAt: text("updated_at").notNull(),
 });
 
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
 export type TransactionRow = typeof transactions.$inferSelect;
 export type NewTransactionRow = typeof transactions.$inferInsert;
 export type MerchantRuleRow = typeof merchantRules.$inferSelect;
+export type AppSettingRow = typeof appSettings.$inferSelect;

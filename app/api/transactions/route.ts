@@ -11,7 +11,7 @@ import {
   normalizeMerchantKey,
 } from "@/lib/constants";
 import { ensureDbReady } from "@/lib/db";
-import { merchantRules, transactions } from "@/lib/db/schema";
+import { appSettings, merchantRules, transactions } from "@/lib/db/schema";
 import { getJakartaDateKey, toUtcIso } from "@/lib/format";
 
 const LineItemInputSchema = z.object({
@@ -69,12 +69,19 @@ export async function GET(req: NextRequest) {
   const typeParam = searchParams.get("type")?.trim() || "";
   const qParam = (searchParams.get("q") || "").trim().toLowerCase();
 
-  const [allRows, rulesRows] = await Promise.all([
+  const [allRows, rulesRows, settingsRows] = await Promise.all([
     db.select().from(transactions).orderBy(desc(transactions.transactionAt)),
     db.select().from(merchantRules),
+    db.select().from(appSettings),
   ]);
 
-  // Hitung ringkasan hari ini, minggu ini, dan bulan ini dalam zona Asia/Jakarta
+  const settingsMap: Record<string, string> = {};
+  for (const s of settingsRows) {
+    settingsMap[s.key] = s.value;
+  }
+  const initialBalance = Number(settingsMap["initial_balance"] || 0) || 0;
+
+  // Hitung ringkasan hari ini, minggu ini, bulan ini, dan saldo kas riil kumulatif
   const now = new Date();
   const todayKey = getJakartaDateKey(now);
   const weekStartKey = getJakartaWeekStartKey(now);
@@ -86,10 +93,18 @@ export async function GET(req: NextRequest) {
   let todayIncome = 0;
   let weekIncome = 0;
   let monthIncome = 0;
+  let allTimeIncome = 0;
+  let allTimeExpense = 0;
 
   for (const row of allRows) {
     const rowDateKey = getJakartaDateKey(row.transactionAt);
     const isIncome = isIncomeTransaction(row);
+
+    if (isIncome) {
+      allTimeIncome += row.total;
+    } else {
+      allTimeExpense += row.total;
+    }
 
     if (rowDateKey === todayKey) {
       if (isIncome) todayIncome += row.total;
@@ -104,6 +119,9 @@ export async function GET(req: NextRequest) {
       else monthTotal += row.total;
     }
   }
+
+  const allTimeNet = allTimeIncome - allTimeExpense;
+  const realBalance = initialBalance + allTimeNet;
 
   // Terapkan filter untuk daftar transaksi
   const filtered = allRows.filter((row) => {
@@ -177,6 +195,11 @@ export async function GET(req: NextRequest) {
       weekIncome,
       monthIncome,
       monthNet: monthIncome - monthTotal,
+      allTimeIncome,
+      allTimeExpense,
+      allTimeNet,
+      initialBalance,
+      realBalance,
       filteredTotal: filteredExpense,
       filteredExpense,
       filteredIncome,
@@ -184,6 +207,7 @@ export async function GET(req: NextRequest) {
       filteredCount: formattedTransactions.length,
     },
     merchantRules: rulesMap,
+    appSettings: settingsMap,
   });
 }
 

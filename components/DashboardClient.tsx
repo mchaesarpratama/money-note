@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
+  type FormEvent,
 } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -23,8 +24,10 @@ import {
   Plus,
   ReceiptText,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
+  Wallet,
   X,
 } from "lucide-react";
 import {
@@ -148,6 +151,11 @@ export function DashboardClient() {
     weekIncome: 0,
     monthIncome: 0,
     monthNet: 0,
+    allTimeIncome: 0,
+    allTimeExpense: 0,
+    allTimeNet: 0,
+    initialBalance: 0,
+    realBalance: 0,
     filteredTotal: 0,
     filteredExpense: 0,
     filteredIncome: 0,
@@ -172,12 +180,42 @@ export function DashboardClient() {
   // Modal state
   const [excelModalOpen, setExcelModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<SavedTransactionItem | null>(null);
+  const [initialBalanceModalOpen, setInitialBalanceModalOpen] = useState(false);
+  const [initialBalanceInput, setInitialBalanceInput] = useState("");
+  const [savingBalance, setSavingBalance] = useState(false);
 
   function showToast(msg: string) {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((cur) => (cur === msg ? null : cur));
     }, 3500);
+  }
+
+  async function handleSaveInitialBalance(e: FormEvent) {
+    e.preventDefault();
+    setSavingBalance(true);
+    try {
+      const cleanNum = Math.round(
+        Number(initialBalanceInput.replace(/[^0-9]/g, "")) || 0
+      );
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initial_balance: String(cleanNum) }),
+      });
+      if (res.ok) {
+        showToast("Saldo awal berhasil diperbarui!");
+        setInitialBalanceModalOpen(false);
+        fetchTransactions();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || "Gagal menyimpan saldo awal");
+      }
+    } catch {
+      showToast("Terjadi gangguan jaringan saat menyimpan saldo awal");
+    } finally {
+      setSavingBalance(false);
+    }
   }
 
   const fetchTransactions = useCallback(async () => {
@@ -1176,9 +1214,66 @@ export function DashboardClient() {
         )}
 
         {/* ====================================================================
-            3. RINGKASAN TOTAL (Hari Ini, Minggu Ini, Bulan Ini + Uang Masuk)
+            3. SALDO KAS RIIL & RINGKASAN PENGELUARAN
            ==================================================================== */}
-        <section aria-label="Ringkasan pengeluaran" className="space-y-2.5">
+        <section aria-label="Ringkasan saldo & pengeluaran" className="space-y-3">
+          {/* Hero Card: Saldo Kas Riil yang Masih Ada */}
+          <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-slate-900 via-slate-850 to-emerald-950 text-white shadow-md border border-slate-700/60 relative overflow-hidden">
+            <div className="absolute -right-6 -bottom-6 w-36 h-36 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none" />
+            <div className="absolute -left-6 -top-6 w-32 h-32 rounded-full bg-stamp/20 blur-xl pointer-events-none" />
+
+            <div className="flex items-start justify-between gap-3 relative z-10">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                  <Wallet className="w-3.5 h-3.5" />
+                  <span>Sisa Uang Riil (Saldo Kas)</span>
+                </div>
+                <div className="mt-2 text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">
+                  {formatRupiah(summary.realBalance)}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setInitialBalanceInput(
+                    summary.initialBalance > 0
+                      ? new Intl.NumberFormat("id-ID").format(summary.initialBalance)
+                      : ""
+                  );
+                  setInitialBalanceModalOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-xs font-medium text-slate-200 hover:text-white flex items-center gap-1.5 transition-all duration-150 border border-white/10 shrink-0"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Atur Saldo Awal</span>
+              </button>
+            </div>
+
+            <div className="mt-4 pt-3.5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 text-xs relative z-10">
+              <div>
+                <div className="text-slate-400 text-[11px] font-medium">Total Uang Masuk</div>
+                <div className="font-mono font-semibold text-emerald-400 mt-0.5 text-xs sm:text-sm truncate">
+                  +{formatRupiah(summary.allTimeIncome)}
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-400 text-[11px] font-medium">Total Pengeluaran</div>
+                <div className="font-mono font-semibold text-rose-300 mt-0.5 text-xs sm:text-sm truncate">
+                  -{formatRupiah(summary.allTimeExpense)}
+                </div>
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <div className="text-slate-400 text-[11px] font-medium">Saldo Awal Pokok</div>
+                <div className="font-mono font-semibold text-slate-200 mt-0.5 text-xs sm:text-sm truncate">
+                  {summary.initialBalance > 0
+                    ? formatRupiah(summary.initialBalance)
+                    : "Rp 0"}
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
             <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4 hover:border-stamp/40 hover:shadow-sm transition-all duration-200">
               <div className="text-[11px] font-semibold text-ink-muted">
@@ -1563,6 +1658,80 @@ export function DashboardClient() {
           onClose={() => setEditingTx(null)}
           onSaved={fetchTransactions}
         />
+      )}
+
+      {/* Modal Atur Saldo Awal */}
+      {initialBalanceModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 backdrop-blur-sm animate-fade-in"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-paper-card border border-paper-border shadow-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-ink font-bold text-base">
+                <Wallet className="w-5 h-5 text-stamp" />
+                <h3>Atur Saldo Awal Kas</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInitialBalanceModalOpen(false)}
+                className="w-8 h-8 rounded-lg hover:bg-paper-subtle text-ink-muted flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-ink-muted leading-relaxed">
+              Masukkan modal atau saldo awal rekening/dompet Anda sebelum pencatatan dimulai. Sisa uang riil akan otomatis dihitung dari:{" "}
+              <strong>Saldo Awal + Total Masuk - Total Keluar</strong>.
+            </p>
+
+            <form onSubmit={handleSaveInitialBalance} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                  Nominal Saldo Awal (Rp)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-ink-muted">
+                    Rp
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={initialBalanceInput}
+                    onChange={(e) => {
+                      const num = e.target.value.replace(/[^0-9]/g, "");
+                      setInitialBalanceInput(
+                        num ? new Intl.NumberFormat("id-ID").format(Number(num)) : ""
+                      );
+                    }}
+                    placeholder="Contoh: 5.000.000"
+                    className="w-full min-h-[46px] pl-11 pr-3.5 py-2 rounded-xl bg-paper-subtle border border-paper-border text-base font-mono font-bold text-ink focus:outline-none focus:ring-2 focus:ring-stamp focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setInitialBalanceModalOpen(false)}
+                  className="flex-1 min-h-[42px] px-3 rounded-xl border border-paper-border bg-paper-subtle text-xs font-semibold text-ink-muted hover:text-ink"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBalance}
+                  className="flex-1 min-h-[42px] px-3 rounded-xl bg-stamp hover:bg-stamp-hover text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{savingBalance ? "Menyimpan..." : "Simpan"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );
