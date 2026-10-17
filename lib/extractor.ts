@@ -136,11 +136,20 @@ ATURAN WAJIB:
  */
 export class GeminiFlashExtractor implements ReceiptExtractorProvider {
   public readonly name = "gemini-flash";
-  private readonly apiKey: string;
+  private readonly apiKeys: string[];
   private readonly preferredModel: string;
 
   constructor(apiKey?: string, model?: string) {
-    this.apiKey = (apiKey ?? process.env.GEMINI_API_KEY ?? "").trim();
+    const rawKeys =
+      apiKey ??
+      process.env.GEMINI_API_KEYS ??
+      process.env.GEMINI_API_KEY ??
+      "";
+    this.apiKeys = rawKeys
+      .split(/[,;\n]/)
+      .map((k) => k.trim())
+      .filter((k) => k.length > 10 && k !== "AIzaSyYourGeminiApiKeyHere");
+
     this.preferredModel = (
       model ??
       process.env.GEMINI_MODEL ??
@@ -149,10 +158,7 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
   }
 
   public isConfigured(): boolean {
-    return (
-      this.apiKey.length > 10 &&
-      this.apiKey !== "AIzaSyYourGeminiApiKeyHere"
-    );
+    return this.apiKeys.length > 0;
   }
 
   public async extractRawJson(
@@ -167,7 +173,6 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
       );
     }
 
-    const genAI = new GoogleGenerativeAI(this.apiKey);
     const modelsToTry = Array.from(
       new Set([
         this.preferredModel,
@@ -191,48 +196,61 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
     };
 
     let lastError: unknown = null;
+    let hitRateLimit = false;
 
-    for (const modelName of modelsToTry) {
-      try {
-        const model = genAI.getGenerativeModel({
-          model: modelName,
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: attempt > 1 ? 0.1 : 0,
-          },
-        });
+    // Coba seluruh kunci API dan model yang tersedia
+    for (const key of this.apiKeys) {
+      const genAI = new GoogleGenerativeAI(key);
 
-        const result = await model.generateContent([prompt, imagePart]);
-        const text = result.response.text();
-        if (!text || !text.trim()) {
-          throw new ExtractorError(
-            "Respons dari Gemini kosong.",
-            "PARSE_ERROR"
-          );
+      for (const modelName of modelsToTry) {
+        try {
+          const model = genAI.getGenerativeModel({
+            model: modelName,
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: attempt > 1 ? 0.1 : 0,
+            },
+          });
+
+          const result = await model.generateContent([prompt, imagePart]);
+          const text = result.response.text();
+          if (!text || !text.trim()) {
+            throw new ExtractorError(
+              "Respons dari Gemini kosong.",
+              "PARSE_ERROR"
+            );
+          }
+          return text.trim();
+        } catch (err: unknown) {
+          lastError = err;
+          const message = err instanceof Error ? err.message : String(err);
+
+          if (
+            message.includes("429") ||
+            message.toLowerCase().includes("quota") ||
+            message.toLowerCase().includes("rate limit") ||
+            message.includes("RESOURCE_EXHAUSTED")
+          ) {
+            // Catat bahwa model ini kena rate limit, dan coba model Flash berikutnya yang mungkin masih punya kuota terpisah
+            hitRateLimit = true;
+            continue;
+          }
+
+          if (message.includes("404") || message.includes("not found")) {
+            continue;
+          }
+
+          // Jika error lain (misal parse error), jangan lanjut model lain dengan key yang sama
+          break;
         }
-        return text.trim();
-      } catch (err: unknown) {
-        lastError = err;
-        const message = err instanceof Error ? err.message : String(err);
-
-        if (
-          message.includes("429") ||
-          message.toLowerCase().includes("quota") ||
-          message.toLowerCase().includes("rate limit") ||
-          message.includes("RESOURCE_EXHAUSTED")
-        ) {
-          throw new ExtractorError(
-            "Kuota gratis Gemini API sedang mencapai batas (Rate Limit). Mohon tunggu sekitar 30–60 detik lalu coba lagi.",
-            "RATE_LIMIT"
-          );
-        }
-
-        if (message.includes("404") || message.includes("not found")) {
-          continue;
-        }
-
-        break;
       }
+    }
+
+    if (hitRateLimit) {
+      throw new ExtractorError(
+        "Kuota gratis Gemini API sedang mencapai batas (Rate Limit). Mohon tunggu sekitar 30–60 detik lalu coba lagi.",
+        "RATE_LIMIT"
+      );
     }
 
     const msg =
