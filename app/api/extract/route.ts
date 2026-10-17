@@ -10,7 +10,11 @@ import {
 import { ensureDbReady } from "@/lib/db";
 import { merchantRules, transactions } from "@/lib/db/schema";
 import { ExtractorError, extractReceiptsFromImage } from "@/lib/extractor";
-import { formatDateTimeId, formatRupiah } from "@/lib/format";
+import {
+  formatDateTimeId,
+  formatRupiah,
+  getJakartaDateKey,
+} from "@/lib/format";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB batas aman server
@@ -98,7 +102,7 @@ export async function POST(req: NextRequest) {
       rulesMap.set(r.merchantNormalized, r.category);
     }
 
-    const processedList = [];
+    const processedList: any[] = [];
 
     for (const extracted of extractedList) {
       const merchantNorm = normalizeMerchantKey(extracted.merchant);
@@ -123,29 +127,58 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // 2. Cek duplikat berdasarkan SHA-256 gambar ATAU kombinasi (merchant, total, tanggal_jam)
+      // 2. Cek duplikat berdasarkan SHA-256 gambar ATAU kombinasi (merchant, total, tanggal)
       let duplikatTerdeteksi = false;
       let alasanDuplikat: string | undefined;
 
-      if (extractedList.length === 1) {
-        const sameHash = existingTxs.find((t) => t.imageHash === imageHash);
-        if (sameHash) {
-          duplikatTerdeteksi = true;
-          alasanDuplikat = `Foto dengan hash identik sudah pernah disimpan (${sameHash.merchant} • ${formatRupiah(sameHash.total)} pada ${formatDateTimeId(sameHash.transactionAt)}).`;
-        }
+      const sameHash = existingTxs.find(
+        (t) => Boolean(t.imageHash) && t.imageHash === imageHash
+      );
+      if (sameHash) {
+        duplikatTerdeteksi = true;
+        alasanDuplikat = `Foto dengan file/hash identik sudah pernah disimpan (${sameHash.merchant} • ${formatRupiah(sameHash.total)} pada ${formatDateTimeId(sameHash.transactionAt)}).`;
       }
 
       if (!duplikatTerdeteksi && merchantNorm.length > 0 && extracted.total > 0) {
-        const sameCombo = existingTxs.find(
-          (t) =>
-            t.merchantNormalized === merchantNorm &&
-            t.total === extracted.total &&
-            t.transactionAt === extracted.tanggal_jam
-        );
+        let extractedDateKey = "";
+        try {
+          extractedDateKey = getJakartaDateKey(extracted.tanggal_jam);
+        } catch {
+          extractedDateKey = "";
+        }
+
+        const sameCombo = existingTxs.find((t) => {
+          if (t.merchantNormalized !== merchantNorm || t.total !== extracted.total) {
+            return false;
+          }
+          if (!extractedDateKey) return false;
+          try {
+            return getJakartaDateKey(t.transactionAt) === extractedDateKey;
+          } catch {
+            return false;
+          }
+        });
 
         if (sameCombo) {
           duplikatTerdeteksi = true;
-          alasanDuplikat = `Transaksi "${extracted.merchant}" (${formatRupiah(extracted.total)}) pada ${formatDateTimeId(extracted.tanggal_jam)} sudah tercatat sebelumnya.`;
+          alasanDuplikat = `Transaksi "${extracted.merchant}" (${formatRupiah(extracted.total)}) pada tanggal ${formatDateTimeId(sameCombo.transactionAt)} sudah tercatat di database.`;
+        } else {
+          // Cek apakah di daftar batch ini sudah ada item yang identik
+          const duplicateInBatch = processedList.find((p) => {
+            if (normalizeMerchantKey(p.merchant) !== merchantNorm || p.total !== extracted.total) {
+              return false;
+            }
+            if (!extractedDateKey) return false;
+            try {
+              return getJakartaDateKey(p.tanggal_jam) === extractedDateKey;
+            } catch {
+              return false;
+            }
+          });
+          if (duplicateInBatch) {
+            duplikatTerdeteksi = true;
+            alasanDuplikat = `Transaksi serupa (${extracted.merchant} • ${formatRupiah(extracted.total)}) muncul lebih dari 1 kali dalam gambar/mutasi ini.`;
+          }
         }
       }
 
