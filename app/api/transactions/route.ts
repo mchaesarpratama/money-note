@@ -35,7 +35,10 @@ const CreateTransactionInputSchema = z.object({
 const BatchCreateInputSchema = z.union([
   CreateTransactionInputSchema,
   z.object({
-    transactions: z.array(CreateTransactionInputSchema).min(1).max(50),
+    transactions: z
+      .array(CreateTransactionInputSchema)
+      .min(1)
+      .max(500, "Maksimal 500 transaksi dalam sekali simpan"),
   }),
 ]);
 
@@ -212,6 +215,12 @@ export async function POST(req: NextRequest) {
   const nowUtc = new Date().toISOString();
   const createdIds: string[] = [];
 
+  const txRowsToInsert: Array<typeof transactions.$inferInsert> = [];
+  const rulesToUpsert = new Map<
+    string,
+    typeof merchantRules.$inferInsert
+  >();
+
   for (const item of itemsToInsert) {
     let utcIso: string;
     try {
@@ -235,7 +244,7 @@ export async function POST(req: NextRequest) {
     const finalCategory = isIncome ? "Pemasukan" : item.kategori;
     const finalType = isIncome ? "uang_masuk" : item.jenis;
 
-    await db.insert(transactions).values({
+    txRowsToInsert.push({
       id,
       merchant: item.merchant.trim(),
       merchantNormalized: merchantNorm,
@@ -251,31 +260,44 @@ export async function POST(req: NextRequest) {
       updatedAt: nowUtc,
     });
 
-    // Simpan / perbarui ingatan kategori untuk merchant ini (khusus pengeluaran)
     if (
       !isIncome &&
       item.remember_category !== false &&
       merchantNorm.length > 0
     ) {
-      await db
-        .insert(merchantRules)
-        .values({
-          merchantNormalized: merchantNorm,
-          merchantDisplay: item.merchant.trim(),
-          category: finalCategory,
-          updatedAt: nowUtc,
-        })
-        .onConflictDoUpdate({
-          target: merchantRules.merchantNormalized,
-          set: {
-            merchantDisplay: sql`excluded.merchant_display`,
-            category: sql`excluded.category`,
-            updatedAt: sql`excluded.updated_at`,
-          },
-        });
+      rulesToUpsert.set(merchantNorm, {
+        merchantNormalized: merchantNorm,
+        merchantDisplay: item.merchant.trim(),
+        category: finalCategory,
+        updatedAt: nowUtc,
+      });
     }
 
     createdIds.push(id);
+  }
+
+  // Insert transaksi secara batch per 50 baris agar cepat di Turso Cloud
+  const CHUNK_SIZE = 50;
+  for (let i = 0; i < txRowsToInsert.length; i += CHUNK_SIZE) {
+    const chunk = txRowsToInsert.slice(i, i + CHUNK_SIZE);
+    await db.insert(transactions).values(chunk);
+  }
+
+  // Upsert aturan kategori per merchant unik
+  const uniqueRules = Array.from(rulesToUpsert.values());
+  for (let i = 0; i < uniqueRules.length; i += CHUNK_SIZE) {
+    const chunk = uniqueRules.slice(i, i + CHUNK_SIZE);
+    await db
+      .insert(merchantRules)
+      .values(chunk)
+      .onConflictDoUpdate({
+        target: merchantRules.merchantNormalized,
+        set: {
+          merchantDisplay: sql`excluded.merchant_display`,
+          category: sql`excluded.category`,
+          updatedAt: sql`excluded.updated_at`,
+        },
+      });
   }
 
   return NextResponse.json({

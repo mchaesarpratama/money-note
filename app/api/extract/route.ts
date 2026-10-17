@@ -88,6 +88,16 @@ export async function POST(req: NextRequest) {
     });
 
     const db = await ensureDbReady();
+    const [allRules, existingTxs] = await Promise.all([
+      db.select().from(merchantRules),
+      db.select().from(transactions),
+    ]);
+
+    const rulesMap = new Map<string, string>();
+    for (const r of allRules) {
+      rulesMap.set(r.merchantNormalized, r.category);
+    }
+
     const processedList = [];
 
     for (const extracted of extractedList) {
@@ -102,18 +112,13 @@ export async function POST(req: NextRequest) {
         extracted.jenis !== "uang_masuk" &&
         extracted.kategori !== "Pemasukan"
       ) {
-        const ruleRows = await db
-          .select()
-          .from(merchantRules)
-          .where(eq(merchantRules.merchantNormalized, merchantNorm))
-          .limit(1);
-
+        const rememberedCategory = rulesMap.get(merchantNorm);
         if (
-          ruleRows.length > 0 &&
-          CATEGORIES.includes(ruleRows[0].category as Category) &&
-          ruleRows[0].category !== "Pemasukan"
+          rememberedCategory &&
+          CATEGORIES.includes(rememberedCategory as Category) &&
+          rememberedCategory !== "Pemasukan"
         ) {
-          kategoriFinal = ruleRows[0].category as Category;
+          kategoriFinal = rememberedCategory as Category;
           kategoriDiingat = true;
         }
       }
@@ -123,33 +128,22 @@ export async function POST(req: NextRequest) {
       let alasanDuplikat: string | undefined;
 
       if (extractedList.length === 1) {
-        const sameHashRows = await db
-          .select()
-          .from(transactions)
-          .where(eq(transactions.imageHash, imageHash))
-          .limit(1);
-
-        if (sameHashRows.length > 0) {
-          const old = sameHashRows[0];
+        const sameHash = existingTxs.find((t) => t.imageHash === imageHash);
+        if (sameHash) {
           duplikatTerdeteksi = true;
-          alasanDuplikat = `Foto dengan hash identik sudah pernah disimpan (${old.merchant} • ${formatRupiah(old.total)} pada ${formatDateTimeId(old.transactionAt)}).`;
+          alasanDuplikat = `Foto dengan hash identik sudah pernah disimpan (${sameHash.merchant} • ${formatRupiah(sameHash.total)} pada ${formatDateTimeId(sameHash.transactionAt)}).`;
         }
       }
 
       if (!duplikatTerdeteksi && merchantNorm.length > 0 && extracted.total > 0) {
-        const sameComboRows = await db
-          .select()
-          .from(transactions)
-          .where(
-            and(
-              eq(transactions.merchantNormalized, merchantNorm),
-              eq(transactions.total, extracted.total),
-              eq(transactions.transactionAt, extracted.tanggal_jam)
-            )
-          )
-          .limit(1);
+        const sameCombo = existingTxs.find(
+          (t) =>
+            t.merchantNormalized === merchantNorm &&
+            t.total === extracted.total &&
+            t.transactionAt === extracted.tanggal_jam
+        );
 
-        if (sameComboRows.length > 0) {
+        if (sameCombo) {
           duplikatTerdeteksi = true;
           alasanDuplikat = `Transaksi "${extracted.merchant}" (${formatRupiah(extracted.total)}) pada ${formatDateTimeId(extracted.tanggal_jam)} sudah tercatat sebelumnya.`;
         }

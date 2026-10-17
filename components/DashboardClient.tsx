@@ -495,6 +495,25 @@ export function DashboardClient() {
     }
   }
 
+  function discardDuplicateDrafts() {
+    setDrafts((prev) => {
+      const dupCount = prev.filter((d) => d.duplikat?.terdeteksi).length;
+      if (dupCount > 0) {
+        showToast(`${dupCount} transaksi duplikat dibuang dari antrean`);
+      }
+      return prev.filter((d) => !d.duplikat?.terdeteksi);
+    });
+  }
+
+  function discardAllDrafts() {
+    setDrafts((prev) => {
+      prev.forEach((d) => {
+        if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
+      });
+      return [];
+    });
+  }
+
   async function saveAllDrafts() {
     const validDrafts = drafts.filter(
       (d) => d.merchant.trim().length > 0 && d.total > 0
@@ -510,43 +529,52 @@ export function DashboardClient() {
     setUploadError(null);
 
     try {
-      const res = await fetch("/api/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transactions: validDrafts.map((d) => ({
-            merchant: d.merchant.trim(),
-            total: Math.round(d.total),
-            tanggal_jam: d.dateTimeLocal,
-            kategori: d.kategori,
-            jenis: d.jenis,
-            item: d.item,
-            catatan: d.catatan,
-            sumber_waktu: d.sumber_waktu,
-            image_hash: d.image_hash,
-            remember_category: true,
-          })),
-        }),
-      });
+      const BATCH_SIZE = 100;
+      const savedIds = new Set<string>();
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setUploadError(data.error || "Gagal menyimpan semua transaksi.");
-        return;
+      for (let i = 0; i < validDrafts.length; i += BATCH_SIZE) {
+        const batch = validDrafts.slice(i, i + BATCH_SIZE);
+        const res = await fetch("/api/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            transactions: batch.map((d) => ({
+              merchant: d.merchant.trim(),
+              total: Math.round(d.total),
+              tanggal_jam: d.dateTimeLocal,
+              kategori: d.kategori,
+              jenis: d.jenis,
+              item: d.item,
+              catatan: d.catatan,
+              sumber_waktu: d.sumber_waktu,
+              image_hash: d.image_hash,
+              remember_category: true,
+            })),
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setUploadError(data.error || "Gagal menyimpan semua transaksi.");
+          break;
+        }
+
+        batch.forEach((d) => savedIds.add(d.draftId));
       }
 
-      const savedIds = new Set(validDrafts.map((d) => d.draftId));
-      setDrafts((prev) => {
-        prev.forEach((d) => {
-          if (savedIds.has(d.draftId) && d.previewUrl) {
-            URL.revokeObjectURL(d.previewUrl);
-          }
+      if (savedIds.size > 0) {
+        setDrafts((prev) => {
+          prev.forEach((d) => {
+            if (savedIds.has(d.draftId) && d.previewUrl) {
+              URL.revokeObjectURL(d.previewUrl);
+            }
+          });
+          return prev.filter((d) => !savedIds.has(d.draftId));
         });
-        return prev.filter((d) => !savedIds.has(d.draftId));
-      });
 
-      showToast(`${validDrafts.length} transaksi berhasil disimpan ke Buku Kas`);
-      await fetchTransactions();
+        showToast(`${savedIds.size} transaksi berhasil disimpan ke Buku Kas`);
+        await fetchTransactions();
+      }
     } catch {
       setUploadError("Gagal menghubungi server.");
     } finally {
@@ -761,7 +789,7 @@ export function DashboardClient() {
            ==================================================================== */}
         {drafts.length > 0 && (
           <section className="space-y-4" aria-labelledby="confirm-heading">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2
                   id="confirm-heading"
@@ -778,15 +806,46 @@ export function DashboardClient() {
               </div>
 
               {drafts.length > 1 && (
-                <button
-                  type="button"
-                  onClick={saveAllDrafts}
-                  disabled={savingDraftId !== null}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-stamp hover:bg-stamp-hover text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>Simpan Semua ({drafts.length})</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {drafts.some((d) => d.duplikat?.terdeteksi) && (
+                    <button
+                      type="button"
+                      onClick={discardDuplicateDrafts}
+                      disabled={savingDraftId !== null}
+                      className="min-h-[40px] px-3 py-2 rounded-xl border border-stamp-amber/50 bg-stamp-amberLight text-stamp-amber text-xs font-semibold flex items-center gap-1.5 transition hover:opacity-90 disabled:opacity-60"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>
+                        Buang Duplikat (
+                        {drafts.filter((d) => d.duplikat?.terdeteksi).length})
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={discardAllDrafts}
+                    disabled={savingDraftId !== null}
+                    className="min-h-[40px] px-3 py-2 rounded-xl border border-paper-border bg-paper-card hover:bg-stamp-redLight text-ink-muted hover:text-stamp-red text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Buang Semua</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={saveAllDrafts}
+                    disabled={savingDraftId !== null}
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-stamp hover:bg-stamp-hover text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>
+                      {savingDraftId === "all"
+                        ? "Menyimpan..."
+                        : `Simpan Semua (${drafts.length})`}
+                    </span>
+                  </button>
+                </div>
               )}
             </div>
 
