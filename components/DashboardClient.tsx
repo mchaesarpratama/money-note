@@ -1218,13 +1218,10 @@ export function DashboardClient() {
            ==================================================================== */}
         <section aria-label="Ringkasan saldo & pengeluaran" className="space-y-3">
           {/* Hero Card: Saldo Kas Riil yang Masih Ada */}
-          <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-slate-900 via-slate-850 to-emerald-950 text-white shadow-md border border-slate-700/60 relative overflow-hidden">
-            <div className="absolute -right-6 -bottom-6 w-36 h-36 rounded-full bg-emerald-500/15 blur-2xl pointer-events-none" />
-            <div className="absolute -left-6 -top-6 w-32 h-32 rounded-full bg-stamp/20 blur-xl pointer-events-none" />
-
+          <div className="rounded-2xl p-5 bg-gradient-to-br from-stamp to-[#084A37] text-white shadow-sm border border-stamp/40 relative overflow-hidden">
             <div className="flex items-start justify-between gap-3 relative z-10">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/15 border border-white/20 text-emerald-100 text-xs font-semibold">
                   <Wallet className="w-3.5 h-3.5" />
                   <span>Sisa Uang Riil (Saldo Kas)</span>
                 </div>
@@ -1243,29 +1240,29 @@ export function DashboardClient() {
                   );
                   setInitialBalanceModalOpen(true);
                 }}
-                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-xs font-medium text-slate-200 hover:text-white flex items-center gap-1.5 transition-all duration-150 border border-white/10 shrink-0"
+                className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 text-xs font-semibold text-white flex items-center gap-1.5 transition-all duration-150 border border-white/20 shrink-0"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>Atur Saldo Awal</span>
               </button>
             </div>
 
-            <div className="mt-4 pt-3.5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 text-xs relative z-10">
+            <div className="mt-4 pt-3.5 border-t border-white/20 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 text-xs relative z-10">
               <div>
-                <div className="text-slate-400 text-[11px] font-medium">Total Uang Masuk</div>
-                <div className="font-mono font-semibold text-emerald-400 mt-0.5 text-xs sm:text-sm truncate">
+                <div className="text-emerald-100/80 text-[11px] font-medium">Total Pemasukan</div>
+                <div className="font-mono font-bold text-emerald-200 mt-0.5 text-xs sm:text-sm truncate">
                   +{formatRupiah(summary.allTimeIncome)}
                 </div>
               </div>
               <div>
-                <div className="text-slate-400 text-[11px] font-medium">Total Pengeluaran</div>
-                <div className="font-mono font-semibold text-rose-300 mt-0.5 text-xs sm:text-sm truncate">
+                <div className="text-emerald-100/80 text-[11px] font-medium">Total Pengeluaran</div>
+                <div className="font-mono font-bold text-rose-200 mt-0.5 text-xs sm:text-sm truncate">
                   -{formatRupiah(summary.allTimeExpense)}
                 </div>
               </div>
               <div className="col-span-2 sm:col-span-1">
-                <div className="text-slate-400 text-[11px] font-medium">Saldo Awal Pokok</div>
-                <div className="font-mono font-semibold text-slate-200 mt-0.5 text-xs sm:text-sm truncate">
+                <div className="text-emerald-100/80 text-[11px] font-medium">Saldo Awal Pokok</div>
+                <div className="font-mono font-bold text-white mt-0.5 text-xs sm:text-sm truncate">
                   {summary.initialBalance > 0
                     ? formatRupiah(summary.initialBalance)
                     : "Rp 0"}
