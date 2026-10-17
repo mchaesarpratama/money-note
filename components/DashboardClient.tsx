@@ -643,7 +643,7 @@ export function DashboardClient() {
             <button
               type="button"
               onClick={() => setExcelModalOpen(true)}
-              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-stamp hover:bg-stamp-hover text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition active:scale-[0.98]"
+              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-stamp hover:bg-stamp-hover active:scale-95 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm hover:shadow transition-all duration-150"
             >
               <FileSpreadsheet className="w-4 h-4 shrink-0" />
               <span>Unduh Excel</span>
@@ -654,7 +654,7 @@ export function DashboardClient() {
               onClick={handleLogout}
               title="Keluar"
               aria-label="Keluar dari sesi"
-              className="w-10 h-10 rounded-xl border border-paper-border bg-paper-card hover:bg-paper-subtle text-ink-muted hover:text-ink flex items-center justify-center transition"
+              className="w-10 h-10 rounded-xl border border-paper-border bg-paper-card hover:bg-paper-subtle active:scale-95 text-ink-muted hover:text-ink flex items-center justify-center transition-all duration-150"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -664,7 +664,7 @@ export function DashboardClient() {
 
       {/* Notifikasi Toast */}
       {toastMessage && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl bg-ink text-white text-sm font-medium shadow-lg flex items-center gap-2 max-w-[92vw]">
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl bg-ink text-white text-sm font-medium shadow-xl flex items-center gap-2 max-w-[92vw] animate-toast-slide">
           <Check className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="truncate">{toastMessage}</span>
         </div>
@@ -682,10 +682,10 @@ export function DashboardClient() {
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`rounded-2xl border-2 transition p-4 sm:p-5 ${
+            className={`rounded-2xl border-2 transition-all duration-200 p-4 sm:p-5 ${
               isDragging
-                ? "border-stamp bg-stamp-light/50"
-                : "border-paper-border bg-paper-card"
+                ? "border-stamp bg-stamp-light/60 scale-[1.01] shadow-md"
+                : "border-paper-border bg-paper-card hover:border-paper-border/80"
             }`}
           >
             <div className="flex items-center justify-between gap-2 mb-3.5">
@@ -726,7 +726,7 @@ export function DashboardClient() {
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
                 disabled={extractingCount > 0}
-                className="min-h-[58px] rounded-xl bg-stamp hover:bg-stamp-hover active:scale-[0.99] text-white font-semibold text-sm sm:text-base px-4 py-3 flex items-center justify-center gap-2.5 shadow-sm transition disabled:opacity-60"
+                className="min-h-[58px] rounded-xl bg-stamp hover:bg-stamp-hover active:scale-[0.98] text-white font-semibold text-sm sm:text-base px-4 py-3 flex items-center justify-center gap-2.5 shadow-sm hover:shadow transition-all duration-150 disabled:opacity-60"
               >
                 <Camera className="w-5 h-5 shrink-0" />
                 <span>Ambil Foto Struk</span>
@@ -736,7 +736,7 @@ export function DashboardClient() {
                 type="button"
                 onClick={() => galleryInputRef.current?.click()}
                 disabled={extractingCount > 0}
-                className="min-h-[58px] rounded-xl bg-paper-subtle hover:bg-paper-border/50 active:scale-[0.99] border border-paper-border text-ink font-semibold text-sm sm:text-base px-4 py-3 flex items-center justify-center gap-2.5 transition disabled:opacity-60"
+                className="min-h-[58px] rounded-xl bg-paper-subtle hover:bg-paper-border/50 active:scale-[0.98] border border-paper-border text-ink font-semibold text-sm sm:text-base px-4 py-3 flex items-center justify-center gap-2.5 transition-all duration-150 disabled:opacity-60"
               >
                 <ImagePlus className="w-5 h-5 text-stamp shrink-0" />
                 <span>Pilih dari Galeri</span>
@@ -750,7 +750,7 @@ export function DashboardClient() {
               <button
                 type="button"
                 onClick={handleAddSampleDraft}
-                className="font-semibold text-stamp hover:underline inline-flex items-center gap-1"
+                className="font-semibold text-stamp hover:underline inline-flex items-center gap-1 active:scale-95 transition-transform"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 Muat Contoh Struk
@@ -758,7 +758,8 @@ export function DashboardClient() {
             </div>
 
             {extractingCount > 0 && (
-              <div className="mt-4 p-3.5 rounded-xl bg-stamp-light border border-stamp/30 flex items-center gap-3 text-sm font-medium text-ink">
+              <div className="relative overflow-hidden mt-4 p-3.5 rounded-xl bg-stamp-light border border-stamp/30 flex items-center gap-3 text-sm font-medium text-ink animate-fade-in shadow-sm">
+                <div className="absolute inset-x-0 h-0.5 scan-beam-line animate-scan-beam pointer-events-none" />
                 <div className="w-4 h-4 rounded-full border-2 border-stamp border-t-transparent animate-spin shrink-0" />
                 <span>
                   Mengompres & mengekstrak {extractingCount} gambar dengan AI...
@@ -769,7 +770,7 @@ export function DashboardClient() {
             {uploadError && (
               <div
                 role="alert"
-                className="mt-4 p-3.5 rounded-xl bg-stamp-redLight border border-stamp-red/30 flex items-start justify-between gap-2 text-xs sm:text-sm font-medium text-stamp-red"
+                className="mt-4 p-3.5 rounded-xl bg-stamp-redLight border border-stamp-red/30 flex items-start justify-between gap-2 text-xs sm:text-sm font-medium text-stamp-red animate-fade-in"
               >
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -778,7 +779,7 @@ export function DashboardClient() {
                 <button
                   type="button"
                   onClick={() => setUploadError(null)}
-                  className="text-stamp-red hover:opacity-75"
+                  className="text-stamp-red hover:opacity-75 active:scale-90 transition-transform"
                   aria-label="Tutup pesan error"
                 >
                   <X className="w-4 h-4" />
@@ -816,7 +817,7 @@ export function DashboardClient() {
                       type="button"
                       onClick={discardDuplicateDrafts}
                       disabled={savingDraftId !== null}
-                      className="min-h-[40px] px-3 py-2 rounded-xl border border-stamp-amber/50 bg-stamp-amberLight text-stamp-amber text-xs font-semibold flex items-center gap-1.5 transition hover:opacity-90 disabled:opacity-60"
+                      className="min-h-[40px] px-3 py-2 rounded-xl border border-stamp-amber/50 bg-stamp-amberLight text-stamp-amber text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all duration-150 hover:opacity-90 disabled:opacity-60"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>
@@ -830,7 +831,7 @@ export function DashboardClient() {
                     type="button"
                     onClick={discardAllDrafts}
                     disabled={savingDraftId !== null}
-                    className="min-h-[40px] px-3 py-2 rounded-xl border border-paper-border bg-paper-card hover:bg-stamp-redLight text-ink-muted hover:text-stamp-red text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-60"
+                    className="min-h-[40px] px-3 py-2 rounded-xl border border-paper-border bg-paper-card hover:bg-stamp-redLight text-ink-muted hover:text-stamp-red text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition-all duration-150 disabled:opacity-60"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Buang Semua</span>
@@ -840,7 +841,7 @@ export function DashboardClient() {
                     type="button"
                     onClick={saveAllDrafts}
                     disabled={savingDraftId !== null}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-stamp hover:bg-stamp-hover text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-stamp hover:bg-stamp-hover text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm hover:shadow active:scale-[0.98] transition-all duration-150 disabled:opacity-60"
                   >
                     <Check className="w-4 h-4" />
                     <span>
@@ -857,7 +858,7 @@ export function DashboardClient() {
               {drafts.map((draft) => (
                 <article
                   key={draft.draftId}
-                  className={`bg-paper-card rounded-2xl border-2 p-4 sm:p-5 shadow-sm space-y-4 ${
+                  className={`bg-paper-card rounded-2xl border-2 p-4 sm:p-5 shadow-sm space-y-4 animate-fade-in-up transition-all duration-200 hover:shadow-md ${
                     draft.duplikat?.terdeteksi || draft.perlu_diperiksa
                       ? "border-stamp-amber"
                       : "border-stamp"
@@ -1144,7 +1145,7 @@ export function DashboardClient() {
                     <button
                       type="button"
                       onClick={() => discardDraft(draft.draftId)}
-                      className="flex-1 min-h-[48px] rounded-xl border border-paper-border bg-paper-subtle hover:bg-paper text-ink font-semibold text-sm transition"
+                      className="flex-1 min-h-[48px] rounded-xl border border-paper-border bg-paper-subtle hover:bg-paper active:scale-[0.98] text-ink font-semibold text-sm transition-all duration-150"
                     >
                       Buang
                     </button>
@@ -1152,7 +1153,7 @@ export function DashboardClient() {
                       type="button"
                       onClick={() => saveDraft(draft)}
                       disabled={savingDraftId !== null}
-                      className="flex-[2] min-h-[48px] rounded-xl bg-stamp hover:bg-stamp-hover text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60"
+                      className="flex-[2] min-h-[48px] rounded-xl bg-stamp hover:bg-stamp-hover active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm hover:shadow transition-all duration-150 disabled:opacity-60"
                     >
                       <Check className="w-4 h-4" />
                       <span>
@@ -1173,7 +1174,7 @@ export function DashboardClient() {
            ==================================================================== */}
         <section aria-label="Ringkasan pengeluaran" className="space-y-2.5">
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-            <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4">
+            <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4 hover:border-stamp/40 hover:shadow-sm transition-all duration-200">
               <div className="text-[11px] font-semibold text-ink-muted">
                 Keluar Hari Ini
               </div>
@@ -1187,7 +1188,7 @@ export function DashboardClient() {
               )}
             </div>
 
-            <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4">
+            <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4 hover:border-stamp/40 hover:shadow-sm transition-all duration-200">
               <div className="text-[11px] font-semibold text-ink-muted">
                 Keluar Minggu Ini
               </div>
@@ -1201,7 +1202,7 @@ export function DashboardClient() {
               )}
             </div>
 
-            <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4">
+            <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4 hover:border-stamp/40 hover:shadow-sm transition-all duration-200">
               <div className="text-[11px] font-semibold text-ink-muted">
                 Keluar Bulan Ini
               </div>
@@ -1216,7 +1217,7 @@ export function DashboardClient() {
             </div>
           </div>
 
-          <div className="bg-paper-card border border-paper-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="bg-paper-card border border-paper-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs hover:border-stamp/30 hover:shadow-sm transition-all duration-200">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="text-ink-muted">
                 Uang Masuk Bulan Ini:{" "}
@@ -1264,7 +1265,7 @@ export function DashboardClient() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("list")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-95 transition-all duration-150 ${
                     activeTab === "list"
                       ? "bg-white text-ink shadow-sm"
                       : "text-ink-muted hover:text-ink"
@@ -1275,7 +1276,7 @@ export function DashboardClient() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("charts")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 active:scale-95 transition-all duration-150 ${
                     activeTab === "charts"
                       ? "bg-white text-ink shadow-sm"
                       : "text-ink-muted hover:text-ink"
@@ -1303,10 +1304,10 @@ export function DashboardClient() {
                   key={key}
                   type="button"
                   onClick={() => handlePresetChange(key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border active:scale-95 transition-all duration-150 ${
                     datePreset === key
-                      ? "bg-stamp text-white border-stamp"
-                      : "bg-paper-subtle text-ink-muted border-paper-border hover:text-ink"
+                      ? "bg-stamp text-white border-stamp shadow-sm"
+                      : "bg-paper-subtle text-ink-muted border-paper-border hover:text-ink hover:bg-paper"
                   }`}
                 >
                   {label}
@@ -1407,11 +1408,12 @@ export function DashboardClient() {
           {activeTab === "charts" ? (
             <ChartsPanel transactions={transactions} />
           ) : loadingTx ? (
-            <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center text-sm text-ink-muted">
-              Memuat catatan transaksi...
+            <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center text-sm text-ink-muted flex items-center justify-center gap-2.5 animate-pulse-subtle">
+              <div className="w-4 h-4 rounded-full border-2 border-stamp border-t-transparent animate-spin" />
+              <span>Memuat catatan transaksi...</span>
             </div>
           ) : transactions.length === 0 ? (
-            <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center space-y-3">
+            <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center space-y-3 animate-fade-in">
               <p className="text-sm font-semibold text-ink">
                 Belum ada transaksi pada rentang filter ini
               </p>
@@ -1421,13 +1423,13 @@ export function DashboardClient() {
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 animate-fade-in">
               {transactions.map((tx) => {
                 const isInc = isIncomeTransaction(tx);
                 return (
                   <article
                     key={tx.id}
-                    className="bg-paper-card border border-paper-border rounded-2xl p-4 hover:border-stamp/50 transition"
+                    className="bg-paper-card border border-paper-border rounded-2xl p-4 hover:border-stamp/60 hover:shadow-sm transition-all duration-200"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -1501,25 +1503,25 @@ export function DashboardClient() {
                           <button
                             type="button"
                             onClick={() => setEditingTx(tx)}
-                          aria-label={`Edit transaksi ${tx.merchant}`}
-                          className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-paper text-ink text-xs font-semibold inline-flex items-center gap-1"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTransaction(tx)}
-                          aria-label={`Hapus transaksi ${tx.merchant}`}
-                          className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-stamp-redLight text-ink-muted hover:text-stamp-red text-xs font-semibold inline-flex items-center"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                            aria-label={`Edit transaksi ${tx.merchant}`}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-paper active:scale-95 text-ink text-xs font-semibold inline-flex items-center gap-1 transition-all duration-150"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTransaction(tx)}
+                            aria-label={`Hapus transaksi ${tx.merchant}`}
+                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-stamp-redLight hover:border-stamp-red/30 active:scale-95 text-ink-muted hover:text-stamp-red text-xs font-semibold inline-flex items-center transition-all duration-150"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </article>
-              );
+                  </article>
+                );
               })}
             </div>
           )}

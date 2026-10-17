@@ -98,7 +98,7 @@ export function ChartsPanel({ transactions }: ChartsPanelProps) {
   const netCashflow = incomeTotal - grandTotal;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-fade-in">
       {/* Ringkasan Arus Kas (Uang Masuk vs Pengeluaran) */}
       <section className="bg-paper-card border border-paper-border rounded-2xl p-4 sm:p-5 grid grid-cols-3 gap-2.5">
         <div>

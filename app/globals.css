@@ -25,9 +25,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 /* Efek tepi kertas struk bergerigi halus di bagian bawah kartu konfirmasi */
 .receipt-stub {
   position: relative;
+}
+
+/* Garis laser pemindai struk dengan kilau emerald */
+.scan-beam-line {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(13, 110, 82, 0.2) 20%,
+    rgba(13, 110, 82, 0.9) 50%,
+    rgba(13, 110, 82, 0.2) 80%,
+    transparent 100%
+  );
+  box-shadow: 0 0 14px 2px rgba(13, 110, 82, 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -46,10 +46,10 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen bg-paper flex flex-col justify-center px-4 py-10">
-      <div className="mx-auto w-full max-w-md">
+      <div className="mx-auto w-full max-w-md animate-fade-in-up">
         <div className="bg-paper-card border-2 border-paper-border rounded-2xl p-6 sm:p-8 shadow-sm">
           <div className="flex items-center gap-3.5 mb-6 pb-5 border-b border-dashed border-paper-border">
-            <div className="w-12 h-12 rounded-xl bg-stamp flex items-center justify-center text-white shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-stamp flex items-center justify-center text-white shrink-0 shadow-sm">
               <ReceiptText className="w-6 h-6" />
             </div>
             <div>
@@ -83,7 +83,7 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   autoFocus
                   required
-                  className="w-full h-13 pl-11 pr-12 py-3.5 rounded-xl bg-paper-subtle border border-paper-border text-ink placeholder:text-ink-faint text-base focus:outline-none focus:ring-2 focus:ring-stamp focus:bg-white transition"
+                  className="w-full h-13 pl-11 pr-12 py-3.5 rounded-xl bg-paper-subtle border border-paper-border text-ink placeholder:text-ink-faint text-base focus:outline-none focus:ring-2 focus:ring-stamp focus:bg-white transition-all duration-150"
                 />
                 <button
                   type="button"
@@ -91,7 +91,7 @@ export default function LoginPage() {
                   aria-label={
                     showPassword ? "Sembunyikan password" : "Tampilkan password"
                   }
-                  className="absolute inset-y-0 right-0 px-3.5 flex items-center text-ink-muted hover:text-ink"
+                  className="absolute inset-y-0 right-0 px-3.5 flex items-center text-ink-muted hover:text-ink transition-colors duration-150"
                 >
                   {showPassword ? (
                     <EyeOff className="w-5 h-5" />
@@ -105,7 +105,7 @@ export default function LoginPage() {
             {error && (
               <div
                 role="alert"
-                className="p-3.5 rounded-xl bg-stamp-redLight border border-stamp-red/30 text-stamp-red text-sm font-medium"
+                className="p-3.5 rounded-xl bg-stamp-redLight border border-stamp-red/30 text-stamp-red text-sm font-medium animate-fade-in"
               >
                 {error}
               </div>
@@ -114,7 +114,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[52px] rounded-xl bg-stamp hover:bg-stamp-hover active:scale-[0.99] text-white font-semibold text-base px-5 py-3.5 transition disabled:opacity-60 flex items-center justify-center gap-2"
+              className="w-full min-h-[52px] rounded-xl bg-stamp hover:bg-stamp-hover active:scale-[0.98] text-white font-semibold text-base px-5 py-3.5 transition-all duration-150 shadow-sm hover:shadow disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {loading ? "Memverifikasi..." : "Buka Buku Kas"}
             </button>

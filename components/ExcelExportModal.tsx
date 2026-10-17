@@ -88,12 +88,12 @@ export function ExcelExportModal({ open, onClose }: ExcelExportModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="excel-modal-title"
     >
-      <div className="w-full max-w-md bg-paper-card border-t-2 sm:border-2 border-paper-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-xl">
+      <div className="w-full max-w-md bg-paper-card border-t-2 sm:border-2 border-paper-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-xl animate-sheet-up sm:animate-modal-pop">
         <div className="flex items-center justify-between pb-4 border-b border-paper-border">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-stamp-light text-stamp flex items-center justify-center">
@@ -112,7 +112,7 @@ export function ExcelExportModal({ open, onClose }: ExcelExportModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-ink-muted hover:bg-paper-subtle"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-ink-muted hover:bg-paper-subtle hover:rotate-90 active:scale-95 transition-all duration-200"
           >
             <X className="w-5 h-5" />
           </button>
@@ -127,9 +127,9 @@ export function ExcelExportModal({ open, onClose }: ExcelExportModalProps) {
               <button
                 type="button"
                 onClick={() => handleSelectPreset("this_month")}
-                className={`min-h-[46px] px-3 py-2 rounded-xl text-sm font-semibold border transition ${
+                className={`min-h-[46px] px-3 py-2 rounded-xl text-sm font-semibold border active:scale-95 transition-all duration-150 ${
                   preset === "this_month"
-                    ? "bg-stamp text-white border-stamp"
+                    ? "bg-stamp text-white border-stamp shadow-sm"
                     : "bg-paper-subtle text-ink border-paper-border hover:bg-paper"
                 }`}
               >
@@ -138,9 +138,9 @@ export function ExcelExportModal({ open, onClose }: ExcelExportModalProps) {
               <button
                 type="button"
                 onClick={() => handleSelectPreset("last_month")}
-                className={`min-h-[46px] px-3 py-2 rounded-xl text-sm font-semibold border transition ${
+                className={`min-h-[46px] px-3 py-2 rounded-xl text-sm font-semibold border active:scale-95 transition-all duration-150 ${
                   preset === "last_month"
-                    ? "bg-stamp text-white border-stamp"
+                    ? "bg-stamp text-white border-stamp shadow-sm"
                     : "bg-paper-subtle text-ink border-paper-border hover:bg-paper"
                 }`}
               >
@@ -149,9 +149,9 @@ export function ExcelExportModal({ open, onClose }: ExcelExportModalProps) {
               <button
                 type="button"
                 onClick={() => handleSelectPreset("custom")}
-                className={`min-h-[46px] px-3 py-2 rounded-xl text-sm font-semibold border transition ${
+                className={`min-h-[46px] px-3 py-2 rounded-xl text-sm font-semibold border active:scale-95 transition-all duration-150 ${
                   preset === "custom"
-                    ? "bg-stamp text-white border-stamp"
+                    ? "bg-stamp text-white border-stamp shadow-sm"
                     : "bg-paper-subtle text-ink border-paper-border hover:bg-paper"
                 }`}
               >
@@ -216,7 +216,7 @@ export function ExcelExportModal({ open, onClose }: ExcelExportModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[48px] rounded-xl border border-paper-border bg-paper-subtle text-ink font-semibold text-sm hover:bg-paper"
+            className="flex-1 min-h-[48px] rounded-xl border border-paper-border bg-paper-subtle text-ink font-semibold text-sm hover:bg-paper active:scale-[0.98] transition-all duration-150"
           >
             Batal
           </button>
@@ -224,7 +224,7 @@ export function ExcelExportModal({ open, onClose }: ExcelExportModalProps) {
             type="button"
             onClick={handleDownload}
             disabled={downloading}
-            className="flex-[2] min-h-[48px] rounded-xl bg-stamp hover:bg-stamp-hover text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+            className="flex-[2] min-h-[48px] rounded-xl bg-stamp hover:bg-stamp-hover active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-150 shadow-sm hover:shadow disabled:opacity-60"
           >
             <Download className="w-4 h-4" />
             {downloading ? "Menyiapkan Excel..." : "Unduh .xlsx"}

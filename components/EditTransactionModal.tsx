@@ -119,12 +119,12 @@ export function EditTransactionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-ink/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-tx-title"
     >
-      <div className="w-full max-w-lg bg-paper-card border-t-2 sm:border-2 border-paper-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-xl max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-lg bg-paper-card border-t-2 sm:border-2 border-paper-border rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-xl max-h-[92vh] overflow-y-auto animate-sheet-up sm:animate-modal-pop">
         <div className="flex items-center justify-between pb-4 border-b border-paper-border">
           <h2 id="edit-tx-title" className="text-lg font-bold text-ink">
             Edit Transaksi
@@ -133,7 +133,7 @@ export function EditTransactionModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-ink-muted hover:bg-paper-subtle"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-ink-muted hover:bg-paper-subtle hover:rotate-90 active:scale-95 transition-all duration-200"
           >
             <X className="w-5 h-5" />
           </button>
@@ -267,14 +267,14 @@ export function EditTransactionModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 min-h-[48px] rounded-xl border border-paper-border bg-paper-subtle text-ink font-semibold text-sm"
+              className="flex-1 min-h-[48px] rounded-xl border border-paper-border bg-paper-subtle hover:bg-paper active:scale-[0.98] text-ink font-semibold text-sm transition-all duration-150"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-[2] min-h-[48px] rounded-xl bg-stamp hover:bg-stamp-hover text-white font-semibold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+              className="flex-[2] min-h-[48px] rounded-xl bg-stamp hover:bg-stamp-hover active:scale-[0.98] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-150 shadow-sm hover:shadow disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
               {saving ? "Menyimpan..." : "Simpan Perubahan"}
