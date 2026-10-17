@@ -179,7 +179,9 @@ export function EditTransactionModal({
                   setKategori(nextCat);
                   if (nextCat === "Pemasukan") {
                     setJenis("uang_masuk");
-                  } else if (jenis === "uang_masuk") {
+                  } else if (nextCat === "Tarik Tunai") {
+                    setJenis("tarik_tunai");
+                  } else if (jenis === "uang_masuk" || jenis === "tarik_tunai") {
                     setJenis("transfer");
                   }
                 }}
@@ -204,7 +206,9 @@ export function EditTransactionModal({
                   setJenis(nextJenis);
                   if (nextJenis === "uang_masuk") {
                     setKategori("Pemasukan");
-                  } else if (kategori === "Pemasukan") {
+                  } else if (nextJenis === "tarik_tunai") {
+                    setKategori("Tarik Tunai");
+                  } else if (kategori === "Pemasukan" || kategori === "Tarik Tunai") {
                     setKategori("Transfer");
                   }
                 }}

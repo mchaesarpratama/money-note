@@ -407,14 +407,18 @@ export function DashboardClient() {
         if (patch.kategori !== undefined) {
           if (patch.kategori === "Pemasukan") {
             updated.jenis = "uang_masuk";
-          } else if (d.jenis === "uang_masuk") {
+          } else if (patch.kategori === "Tarik Tunai") {
+            updated.jenis = "tarik_tunai";
+          } else if (d.jenis === "uang_masuk" || d.jenis === "tarik_tunai") {
             updated.jenis = "transfer";
           }
         }
         if (patch.jenis !== undefined) {
           if (patch.jenis === "uang_masuk") {
             updated.kategori = "Pemasukan";
-          } else if (d.kategori === "Pemasukan") {
+          } else if (patch.jenis === "tarik_tunai") {
+            updated.kategori = "Tarik Tunai";
+          } else if (d.kategori === "Pemasukan" || d.kategori === "Tarik Tunai") {
             updated.kategori = "Transfer";
           }
         }
@@ -1376,6 +1380,7 @@ export function DashboardClient() {
                   <option value="Semua">Semua Jenis Bukti</option>
                   <option value="struk_belanja">Struk Belanja</option>
                   <option value="transfer">Bukti Transfer</option>
+                  <option value="tarik_tunai">Tarik Tunai</option>
                   <option value="uang_masuk">Uang Masuk (+)</option>
                 </select>
               </div>

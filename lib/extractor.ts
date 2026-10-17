@@ -94,12 +94,12 @@ Kembalikan HANYA JSON murni (tanpa markdown code fence) dengan format persis:
       "merchant": "Nama toko / nama penerima / nama pengirim uang masuk / nama merchant QRIS",
       "total": 42000,
       "tanggal_jam": "2026-10-16T12:00:00+07:00",
-      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Biaya Admin | Lainnya | Pemasukan",
+      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Biaya Admin | Tarik Tunai | Lainnya | Pemasukan",
       "item": [
         { "nama": "Nama item jika ada", "harga": 20000 }
       ],
-      "jenis": "struk_belanja | transfer | uang_masuk",
-      "catatan": "Catatan singkat, nomor ref, atau metode (misal: Pembayaran QRIS / Top Up GoPay / Uang Masuk)",
+      "jenis": "struk_belanja | transfer | tarik_tunai | uang_masuk",
+      "catatan": "Catatan singkat, nomor ref, atau metode (misal: Pembayaran QRIS / Top Up GoPay / Tarik Tunai / Uang Masuk)",
       "gambar_buram": false
     }
   ]
@@ -110,6 +110,7 @@ ATURAN WAJIB:
    - Ekstrak SETIAP baris transaksi (baik uang keluar '-' maupun uang masuk '+') menjadi satu objek di dalam array "transaksi". Jangan hanya mengambil satu!
    - Jika ada header tanggal (misal: "17 Oktober 2026" atau "16 Oktober 2026"), terapkan tanggal tersebut pada transaksi-transaksi di bawahnya.
    - Untuk baris transaksi yang bertanda plus '+' (contoh: "+Rp200.000", kredit/CR, atau uang masuk/terima transfer): WAJIB isi "jenis": "uang_masuk" dan "kategori": "Pemasukan".
+   - Untuk baris penarikan tunai (contoh: "Tarik Tunai", "Tarik Tunai ATM", "Ambil Uang"): WAJIB isi "jenis": "tarik_tunai" dan "kategori": "Tarik Tunai".
    - Untuk baris transaksi yang bertanda minus '-' (contoh: "-Rp42.000", debit/DB, pembayaran QRIS, top up, biaya admin): isi "jenis": "transfer" dan pilih kategori pengeluaran yang sesuai.
 2. Jika gambar berupa STRUK TUNGGAL atau 1 BUKTI TRANSFER TUNGGAL:
    - Array "transaksi" cukup berisi 1 objek transaksi saja.
@@ -117,6 +118,7 @@ ATURAN WAJIB:
 4. "tanggal_jam": Format ISO 8601 dengan offset Asia/Jakarta (+07:00), contoh "2026-10-16T12:00:00+07:00". Jika jam tidak tertulis, gunakan "12:00:00+07:00".
 5. "kategori": Pilih satu yang paling tepat:
    - "Pemasukan" (KHUSUS untuk uang masuk / bertanda '+' / terima dana / gaji)
+   - "Tarik Tunai" (penarikan uang tunai di ATM atau kasir minimarket)
    - "Biaya Admin" (biaya transfer BI-FAST Rp2.500, biaya top-up e-wallet Rp1.000 seperti GoPay/ShopeePay/DANA, biaya transaksi, biaya admin bulanan bank)
    - "Makanan" (restoran, warung, soto, bakmi, nasi goreng, kafe, kopi, bakery)
    - "Transportasi" (bensin, SPBU, parkir, tol, ojol, motor, servis)
@@ -130,6 +132,7 @@ ATURAN WAJIB:
 6. "jenis":
    - "struk_belanja" untuk nota kasir fisik
    - "transfer" untuk pembayaran QRIS / transfer keluar / e-wallet keluar
+   - "tarik_tunai" untuk penarikan tunai ATM atau kasir
    - "uang_masuk" untuk uang masuk / bertanda '+' / terima transfer`;
 
 /**
@@ -286,12 +289,19 @@ function normalizeSingleReceiptRaw(raw: Record<string, unknown>): Record<string,
   if (
     normalizedJenis !== "struk_belanja" &&
     normalizedJenis !== "transfer" &&
+    normalizedJenis !== "tarik_tunai" &&
     normalizedJenis !== "uang_masuk"
   ) {
     normalizedJenis = "transfer";
   }
 
-  if (normalizedJenis === "uang_masuk" || normalizedCategory === "Pemasukan") {
+  if (normalizedJenis === "tarik_tunai" || normalizedCategory === "Tarik Tunai") {
+    normalizedJenis = "tarik_tunai";
+    normalizedCategory = "Tarik Tunai";
+  } else if (
+    normalizedJenis === "uang_masuk" ||
+    normalizedCategory === "Pemasukan"
+  ) {
     normalizedJenis = "uang_masuk";
     normalizedCategory = "Pemasukan";
   }
