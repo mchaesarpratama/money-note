@@ -1258,6 +1258,12 @@ export function DashboardClient() {
                 <h2 id="rekap-heading" className="text-sm font-bold text-ink">
                   Filter & Rekap Buku Kas
                 </h2>
+                {loadingTx && transactions.length > 0 && (
+                  <div
+                    className="w-3.5 h-3.5 rounded-full border-2 border-stamp border-t-transparent animate-spin shrink-0"
+                    title="Menyinkronkan data..."
+                  />
+                )}
               </div>
 
               {/* Switcher Tab: Daftar Transaksi vs Grafik */}
@@ -1405,126 +1411,134 @@ export function DashboardClient() {
           </div>
 
           {/* Konten Tab: Grafik atau Daftar Transaksi */}
-          {activeTab === "charts" ? (
+          <div className={activeTab === "charts" ? "block" : "hidden"}>
             <ChartsPanel transactions={transactions} />
-          ) : loadingTx ? (
-            <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center text-sm text-ink-muted flex items-center justify-center gap-2.5 animate-pulse-subtle">
-              <div className="w-4 h-4 rounded-full border-2 border-stamp border-t-transparent animate-spin" />
-              <span>Memuat catatan transaksi...</span>
-            </div>
-          ) : transactions.length === 0 ? (
-            <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center space-y-3 animate-fade-in">
-              <p className="text-sm font-semibold text-ink">
-                Belum ada transaksi pada rentang filter ini
-              </p>
-              <p className="text-xs text-ink-muted max-w-sm mx-auto">
-                Ambil foto struk belanja atau pilih screenshot bukti transfer di
-                atas untuk mulai mencatat pengeluaran atau uang masuk otomatis.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5 animate-fade-in">
-              {transactions.map((tx) => {
-                const isInc = isIncomeTransaction(tx);
-                return (
-                  <article
-                    key={tx.id}
-                    className="bg-paper-card border border-paper-border rounded-2xl p-4 hover:border-stamp/60 hover:shadow-sm transition-all duration-200"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                              isInc
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-stamp-light text-stamp"
-                            }`}
-                          >
-                            {tx.kategori}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px] font-medium">
-                            {TRANSACTION_TYPE_LABELS[tx.jenis] || tx.jenis}
-                          </span>
-                          {tx.sumber_waktu !== "struk" && (
-                            <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px]">
-                              {TIME_SOURCE_LABELS[tx.sumber_waktu] ||
-                                tx.sumber_waktu}
+          </div>
+
+          <div className={activeTab === "list" ? "block" : "hidden"}>
+            {loadingTx && transactions.length === 0 ? (
+              <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center text-sm text-ink-muted flex items-center justify-center gap-2.5 animate-pulse-subtle">
+                <div className="w-4 h-4 rounded-full border-2 border-stamp border-t-transparent animate-spin" />
+                <span>Memuat catatan transaksi...</span>
+              </div>
+            ) : transactions.length === 0 ? (
+              <div className="bg-paper-card border border-paper-border rounded-2xl p-8 text-center space-y-3">
+                <p className="text-sm font-semibold text-ink">
+                  Belum ada transaksi pada rentang filter ini
+                </p>
+                <p className="text-xs text-ink-muted max-w-sm mx-auto">
+                  Ambil foto struk belanja atau pilih screenshot bukti transfer di
+                  atas untuk mulai mencatat pengeluaran atau uang masuk otomatis.
+                </p>
+              </div>
+            ) : (
+              <div
+                className={`space-y-2.5 transition-opacity duration-150 ${
+                  loadingTx ? "opacity-60" : "opacity-100"
+                }`}
+              >
+                {transactions.map((tx) => {
+                  const isInc = isIncomeTransaction(tx);
+                  return (
+                    <article
+                      key={tx.id}
+                      className="bg-paper-card border border-paper-border rounded-2xl p-4 hover:border-stamp/60 hover:shadow-sm transition-all duration-200"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                                isInc
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-stamp-light text-stamp"
+                              }`}
+                            >
+                              {tx.kategori}
                             </span>
+                            <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px] font-medium">
+                              {TRANSACTION_TYPE_LABELS[tx.jenis] || tx.jenis}
+                            </span>
+                            {tx.sumber_waktu !== "struk" && (
+                              <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px]">
+                                {TIME_SOURCE_LABELS[tx.sumber_waktu] ||
+                                  tx.sumber_waktu}
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="text-sm sm:text-base font-bold text-ink truncate">
+                            {tx.merchant}
+                          </h3>
+
+                          <div className="text-xs font-mono text-ink-muted mt-0.5">
+                            {formatDateTimeId(tx.tanggal_jam)} WIB
+                          </div>
+
+                          {tx.catatan && (
+                            <p className="text-xs text-ink-muted mt-1.5 line-clamp-2">
+                              {tx.catatan}
+                            </p>
+                          )}
+
+                          {tx.item && tx.item.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-dashed border-paper-border space-y-1">
+                              {tx.item.slice(0, 4).map((it, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex justify-between text-[11px] text-ink-muted font-mono tabular-nums"
+                                >
+                                  <span className="truncate pr-2">{it.nama}</span>
+                                  <span>{formatRupiah(it.harga)}</span>
+                                </div>
+                              ))}
+                              {tx.item.length > 4 && (
+                                <div className="text-[11px] text-ink-muted italic">
+                                  +{tx.item.length - 4} item lainnya
+                                </div>
+                              )}
+                            </div>
                           )}
                         </div>
 
-                        <h3 className="text-sm sm:text-base font-bold text-ink truncate">
-                          {tx.merchant}
-                        </h3>
-
-                        <div className="text-xs font-mono text-ink-muted mt-0.5">
-                          {formatDateTimeId(tx.tanggal_jam)} WIB
-                        </div>
-
-                        {tx.catatan && (
-                          <p className="text-xs text-ink-muted mt-1.5 line-clamp-2">
-                            {tx.catatan}
-                          </p>
-                        )}
-
-                        {tx.item && tx.item.length > 0 && (
-                          <div className="mt-2 pt-2 border-t border-dashed border-paper-border space-y-1">
-                            {tx.item.slice(0, 4).map((it, idx) => (
-                              <div
-                                key={idx}
-                                className="flex justify-between text-[11px] text-ink-muted font-mono tabular-nums"
-                              >
-                                <span className="truncate pr-2">{it.nama}</span>
-                                <span>{formatRupiah(it.harga)}</span>
-                              </div>
-                            ))}
-                            {tx.item.length > 4 && (
-                              <div className="text-[11px] text-ink-muted italic">
-                                +{tx.item.length - 4} item lainnya
-                              </div>
-                            )}
+                        <div className="text-right shrink-0 flex flex-col items-end justify-between gap-3">
+                          <div
+                            className={`text-base sm:text-lg font-mono font-bold tabular-nums ${
+                              isInc ? "text-emerald-700" : "text-ink"
+                            }`}
+                          >
+                            {isInc
+                              ? `+${formatRupiah(tx.total)}`
+                              : formatRupiah(tx.total)}
                           </div>
-                        )}
-                      </div>
 
-                      <div className="text-right shrink-0 flex flex-col items-end justify-between gap-3">
-                        <div
-                          className={`text-base sm:text-lg font-mono font-bold tabular-nums ${
-                            isInc ? "text-emerald-700" : "text-ink"
-                          }`}
-                        >
-                          {isInc
-                            ? `+${formatRupiah(tx.total)}`
-                            : formatRupiah(tx.total)}
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setEditingTx(tx)}
-                            aria-label={`Edit transaksi ${tx.merchant}`}
-                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-paper active:scale-95 text-ink text-xs font-semibold inline-flex items-center gap-1 transition-all duration-150"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Edit</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteTransaction(tx)}
-                            aria-label={`Hapus transaksi ${tx.merchant}`}
-                            className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-stamp-redLight hover:border-stamp-red/30 active:scale-95 text-ink-muted hover:text-stamp-red text-xs font-semibold inline-flex items-center transition-all duration-150"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditingTx(tx)}
+                              aria-label={`Edit transaksi ${tx.merchant}`}
+                              className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-paper active:scale-95 text-ink text-xs font-semibold inline-flex items-center gap-1 transition-all duration-150"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTransaction(tx)}
+                              aria-label={`Hapus transaksi ${tx.merchant}`}
+                              className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-stamp-redLight hover:border-stamp-red/30 active:scale-95 text-ink-muted hover:text-stamp-red text-xs font-semibold inline-flex items-center transition-all duration-150"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </section>
       </main>
 
