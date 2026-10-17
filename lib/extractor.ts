@@ -94,11 +94,11 @@ Kembalikan HANYA JSON murni (tanpa markdown code fence) dengan format persis:
       "merchant": "Nama toko / nama penerima / nama pengirim uang masuk / nama merchant QRIS",
       "total": 42000,
       "tanggal_jam": "2026-10-16T12:00:00+07:00",
-      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Biaya Admin | Tarik Tunai | Lainnya | Pemasukan",
+      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | E-Wallet | Biaya Admin | Tarik Tunai | Lainnya | Pemasukan",
       "item": [
         { "nama": "Nama item jika ada", "harga": 20000 }
       ],
-      "jenis": "struk_belanja | transfer | tarik_tunai | uang_masuk",
+      "jenis": "struk_belanja | transfer | ewallet | tarik_tunai | uang_masuk",
       "catatan": "Catatan singkat, nomor ref, atau metode (misal: Pembayaran QRIS / Top Up GoPay / Tarik Tunai / Uang Masuk)",
       "gambar_buram": false
     }
@@ -111,7 +111,7 @@ ATURAN WAJIB:
    - Jika ada header tanggal (misal: "17 Oktober 2026" atau "16 Oktober 2026"), terapkan tanggal tersebut pada transaksi-transaksi di bawahnya.
    - Untuk baris transaksi yang bertanda plus '+' (contoh: "+Rp200.000", kredit/CR, atau uang masuk/terima transfer): WAJIB isi "jenis": "uang_masuk" dan "kategori": "Pemasukan".
    - Untuk baris penarikan tunai (contoh: "Tarik Tunai", "Tarik Tunai ATM", "Ambil Uang"): WAJIB isi "jenis": "tarik_tunai" dan "kategori": "Tarik Tunai".
-   - Untuk baris transaksi yang bertanda minus '-' (contoh: "-Rp42.000", debit/DB, pembayaran QRIS, top up, biaya admin): isi "jenis": "transfer" dan pilih kategori pengeluaran yang sesuai.
+   - Untuk baris transaksi yang bertanda minus '-' (contoh: "-Rp42.000", debit/DB, pembayaran QRIS, top up, biaya admin): isi "jenis": "ewallet" jika dari aplikasi e-wallet (GoPay, OVO, ShopeePay, DANA) atau "transfer" jika transfer antar bank, dan pilih kategori pengeluaran yang sesuai.
 2. Jika gambar berupa STRUK TUNGGAL atau 1 BUKTI TRANSFER TUNGGAL:
    - Array "transaksi" cukup berisi 1 objek transaksi saja.
 3. "total": HARUS angka bulat positif Rupiah (integer) tanpa titik/koma desimal dan tanpa tanda minus/plus. Contoh: "-Rp42.000" -> 42000, "+Rp200.000" -> 200000.
@@ -127,11 +127,13 @@ ATURAN WAJIB:
    - "Hiburan" (bioskop, streaming, game, rekreasi)
    - "Kesehatan" (apotek, klinik, rumah sakit, obat)
    - "Pendidikan" (buku, kursus, sekolah, kuliah)
-   - "Transfer" (top up saldo pokok e-wallet, transfer uang keluar antar rekening)
+   - "Transfer" (transfer uang keluar antar rekening bank)
+   - "E-Wallet" (top up e-wallet saldo pokok, mutasi dompet digital seperti GoPay, OVO, ShopeePay, DANA, LinkAja)
    - "Lainnya" (pengeluaran lain yang tidak termasuk di atas)
 6. "jenis":
    - "struk_belanja" untuk nota kasir fisik
-   - "transfer" untuk pembayaran QRIS / transfer keluar / e-wallet keluar
+   - "transfer" untuk transfer bank / antar rekening
+   - "ewallet" untuk pembayaran e-wallet / QRIS dompet digital (GoPay, OVO, ShopeePay, DANA, LinkAja, AstraPay, QRIS)
    - "tarik_tunai" untuk penarikan tunai ATM atau kasir
    - "uang_masuk" untuk uang masuk / bertanda '+' / terima transfer`;
 
@@ -289,6 +291,7 @@ function normalizeSingleReceiptRaw(raw: Record<string, unknown>): Record<string,
   if (
     normalizedJenis !== "struk_belanja" &&
     normalizedJenis !== "transfer" &&
+    normalizedJenis !== "ewallet" &&
     normalizedJenis !== "tarik_tunai" &&
     normalizedJenis !== "uang_masuk"
   ) {
@@ -304,6 +307,11 @@ function normalizeSingleReceiptRaw(raw: Record<string, unknown>): Record<string,
   ) {
     normalizedJenis = "uang_masuk";
     normalizedCategory = "Pemasukan";
+  } else if (
+    normalizedCategory === "E-Wallet" &&
+    normalizedJenis === "transfer"
+  ) {
+    normalizedJenis = "ewallet";
   }
 
   const rawItems = Array.isArray(raw.item) ? raw.item : [];

@@ -197,6 +197,8 @@ export function EditTransactionModal({
                     setJenis("uang_masuk");
                   } else if (nextCat === "Tarik Tunai") {
                     setJenis("tarik_tunai");
+                  } else if (nextCat === "E-Wallet") {
+                    setJenis("ewallet");
                   } else if (jenis === "uang_masuk" || jenis === "tarik_tunai") {
                     setJenis("transfer");
                   }
@@ -224,6 +226,10 @@ export function EditTransactionModal({
                     setKategori("Pemasukan");
                   } else if (nextJenis === "tarik_tunai") {
                     setKategori("Tarik Tunai");
+                  } else if (nextJenis === "ewallet") {
+                    if (kategori === "Pemasukan" || kategori === "Tarik Tunai") {
+                      setKategori("E-Wallet");
+                    }
                   } else if (kategori === "Pemasukan" || kategori === "Tarik Tunai") {
                     setKategori("Transfer");
                   }

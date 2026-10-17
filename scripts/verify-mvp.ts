@@ -5,7 +5,12 @@ import {
   verifyAppPassword,
   verifySessionToken,
 } from "../lib/auth";
-import { normalizeMerchantKey } from "../lib/constants";
+import {
+  CATEGORIES,
+  TRANSACTION_TYPES,
+  TRANSACTION_TYPE_LABELS,
+  normalizeMerchantKey,
+} from "../lib/constants";
 import { ensureDbReady } from "../lib/db";
 import { merchantRules, transactions } from "../lib/db/schema";
 import { generateFinanceExcelBuffer } from "../lib/excel";
@@ -25,7 +30,20 @@ async function runVerification() {
     formatDateTimeId("2026-10-17T07:30:00.000Z"),
     "17 Okt 2026, 14.30"
   );
-  console.log("✔ 1. Format Rupiah & Waktu (id-ID, Asia/Jakarta) sesuai spesifikasi.");
+  assert.ok(
+    CATEGORIES.includes("E-Wallet"),
+    "Kategori E-Wallet harus terdaftar di CATEGORIES"
+  );
+  assert.ok(
+    TRANSACTION_TYPES.includes("ewallet"),
+    "Jenis transaksi ewallet harus terdaftar di TRANSACTION_TYPES"
+  );
+  assert.strictEqual(
+    TRANSACTION_TYPE_LABELS["ewallet"],
+    "E-Wallet",
+    "Label transaksi ewallet harus E-Wallet"
+  );
+  console.log("✔ 1. Format Rupiah, Waktu, & Opsi E-Wallet sesuai spesifikasi.");
 
   // 2. Verifikasi Autentikasi JWT (jose)
   const token = await createSessionToken();

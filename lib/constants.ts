@@ -7,6 +7,7 @@ export const EXPENSE_CATEGORIES = [
   "Kesehatan",
   "Pendidikan",
   "Transfer",
+  "E-Wallet",
   "Biaya Admin",
   "Tarik Tunai",
   "Lainnya",
@@ -22,6 +23,7 @@ export type Category = (typeof CATEGORIES)[number];
 export const TRANSACTION_TYPES = [
   "struk_belanja",
   "transfer",
+  "ewallet",
   "tarik_tunai",
   "uang_masuk",
 ] as const;
@@ -39,6 +41,7 @@ export const TIME_SOURCE_LABELS: Record<TimeSource, string> = {
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   struk_belanja: "Struk Belanja",
   transfer: "Bukti Transfer",
+  ewallet: "E-Wallet",
   tarik_tunai: "Tarik Tunai",
   uang_masuk: "Uang Masuk (+)",
 };
@@ -52,6 +55,7 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   Kesehatan: "#2A7F62",
   Pendidikan: "#3B5998",
   Transfer: "#2F6690",
+  "E-Wallet": "#3B82F6",
   "Biaya Admin": "#475569",
   "Tarik Tunai": "#0284C7",
   Lainnya: "#5C6B64",

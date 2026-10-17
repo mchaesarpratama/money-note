@@ -409,6 +409,8 @@ export function DashboardClient() {
             updated.jenis = "uang_masuk";
           } else if (patch.kategori === "Tarik Tunai") {
             updated.jenis = "tarik_tunai";
+          } else if (patch.kategori === "E-Wallet") {
+            updated.jenis = "ewallet";
           } else if (d.jenis === "uang_masuk" || d.jenis === "tarik_tunai") {
             updated.jenis = "transfer";
           }
@@ -418,6 +420,10 @@ export function DashboardClient() {
             updated.kategori = "Pemasukan";
           } else if (patch.jenis === "tarik_tunai") {
             updated.kategori = "Tarik Tunai";
+          } else if (patch.jenis === "ewallet") {
+            if (d.kategori === "Pemasukan" || d.kategori === "Tarik Tunai") {
+              updated.kategori = "E-Wallet";
+            }
           } else if (d.kategori === "Pemasukan" || d.kategori === "Tarik Tunai") {
             updated.kategori = "Transfer";
           }
@@ -1385,10 +1391,11 @@ export function DashboardClient() {
                   className="w-full min-h-[42px] px-3 py-2 rounded-xl bg-paper-subtle border border-paper-border text-xs sm:text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-stamp"
                 >
                   <option value="Semua">Semua Jenis Bukti</option>
-                  <option value="struk_belanja">Struk Belanja</option>
-                  <option value="transfer">Bukti Transfer</option>
-                  <option value="tarik_tunai">Tarik Tunai</option>
-                  <option value="uang_masuk">Uang Masuk (+)</option>
+                  {TRANSACTION_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {TRANSACTION_TYPE_LABELS[t]}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
