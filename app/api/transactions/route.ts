@@ -1,0 +1,252 @@
+import { randomUUID } from "crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { desc, sql } from "drizzle-orm";
+import { z } from "zod";
+import { isRequestAuthenticated } from "@/lib/auth";
+import {
+  CATEGORIES,
+  TIME_SOURCES,
+  TRANSACTION_TYPES,
+  normalizeMerchantKey,
+} from "@/lib/constants";
+import { ensureDbReady } from "@/lib/db";
+import { merchantRules, transactions } from "@/lib/db/schema";
+import { getJakartaDateKey, toUtcIso } from "@/lib/format";
+
+const LineItemInputSchema = z.object({
+  nama: z.string().trim().min(1),
+  harga: z.number().int().nonnegative(),
+});
+
+const CreateTransactionInputSchema = z.object({
+  merchant: z.string().trim().min(1, "Nama merchant wajib diisi").max(200),
+  total: z.number().int().positive("Total harus lebih dari Rp 0"),
+  tanggal_jam: z.string().trim().min(1, "Tanggal & jam wajib diisi"),
+  kategori: z.enum(CATEGORIES),
+  jenis: z.enum(TRANSACTION_TYPES),
+  item: z.array(LineItemInputSchema).optional().default([]),
+  catatan: z.string().max(1000).optional().default(""),
+  sumber_waktu: z.enum(TIME_SOURCES).optional().default("struk"),
+  image_hash: z.string().max(128).nullable().optional(),
+  remember_category: z.boolean().optional().default(true),
+});
+
+const BatchCreateInputSchema = z.union([
+  CreateTransactionInputSchema,
+  z.object({
+    transactions: z.array(CreateTransactionInputSchema).min(1).max(50),
+  }),
+]);
+
+/**
+ * Menghitung batas awal minggu (Senin) di zona waktu Asia/Jakarta (YYYY-MM-DD)
+ */
+function getJakartaWeekStartKey(now: Date): string {
+  const todayKey = getJakartaDateKey(now);
+  const [y, m, d] = todayKey.split("-").map(Number);
+  const utcDate = new Date(Date.UTC(y, m - 1, d));
+  const dayOfWeek = utcDate.getUTCDay(); // 0=Minggu, 1=Senin, ...
+  const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  utcDate.setUTCDate(utcDate.getUTCDate() - diffToMonday);
+  return utcDate.toISOString().slice(0, 10);
+}
+
+export async function GET(req: NextRequest) {
+  if (!(await isRequestAuthenticated(req))) {
+    return NextResponse.json({ error: "Akses ditolak." }, { status: 401 });
+  }
+
+  const db = await ensureDbReady();
+  const { searchParams } = req.nextUrl;
+
+  const fromParam = searchParams.get("from")?.trim() || "";
+  const toParam = searchParams.get("to")?.trim() || "";
+  const categoryParam = searchParams.get("category")?.trim() || "";
+  const typeParam = searchParams.get("type")?.trim() || "";
+  const qParam = (searchParams.get("q") || "").trim().toLowerCase();
+
+  const [allRows, rulesRows] = await Promise.all([
+    db.select().from(transactions).orderBy(desc(transactions.transactionAt)),
+    db.select().from(merchantRules),
+  ]);
+
+  // Hitung ringkasan hari ini, minggu ini, dan bulan ini dalam zona Asia/Jakarta
+  const now = new Date();
+  const todayKey = getJakartaDateKey(now);
+  const weekStartKey = getJakartaWeekStartKey(now);
+  const monthPrefix = todayKey.slice(0, 7); // YYYY-MM
+
+  let todayTotal = 0;
+  let weekTotal = 0;
+  let monthTotal = 0;
+
+  for (const row of allRows) {
+    const rowDateKey = getJakartaDateKey(row.transactionAt);
+    if (rowDateKey === todayKey) {
+      todayTotal += row.total;
+    }
+    if (rowDateKey >= weekStartKey && rowDateKey <= todayKey) {
+      weekTotal += row.total;
+    }
+    if (rowDateKey.slice(0, 7) === monthPrefix) {
+      monthTotal += row.total;
+    }
+  }
+
+  // Terapkan filter untuk daftar transaksi
+  const filtered = allRows.filter((row) => {
+    const rowDateKey = getJakartaDateKey(row.transactionAt);
+
+    if (fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam)) {
+      if (rowDateKey < fromParam) return false;
+    }
+    if (toParam && /^\d{4}-\d{2}-\d{2}$/.test(toParam)) {
+      if (rowDateKey > toParam) return false;
+    }
+    if (categoryParam && categoryParam !== "Semua") {
+      if (row.category !== categoryParam) return false;
+    }
+    if (typeParam && typeParam !== "Semua") {
+      if (row.type !== typeParam) return false;
+    }
+    if (qParam) {
+      const matchMerchant = row.merchant.toLowerCase().includes(qParam);
+      const matchNotes = (row.notes || "").toLowerCase().includes(qParam);
+      const matchItems = (row.itemsJson || "").toLowerCase().includes(qParam);
+      if (!matchMerchant && !matchNotes && !matchItems) return false;
+    }
+    return true;
+  });
+
+  const formattedTransactions = filtered.map((row) => {
+    let parsedItems: Array<{ nama: string; harga: number }> = [];
+    try {
+      parsedItems = JSON.parse(row.itemsJson || "[]");
+    } catch {
+      parsedItems = [];
+    }
+    return {
+      id: row.id,
+      merchant: row.merchant,
+      total: row.total,
+      tanggal_jam: row.transactionAt,
+      kategori: row.category,
+      jenis: row.type,
+      item: parsedItems,
+      catatan: row.notes,
+      sumber_waktu: row.timeSource,
+      image_hash: row.imageHash,
+      created_at: row.createdAt,
+    };
+  });
+
+  const rulesMap: Record<string, string> = {};
+  for (const rule of rulesRows) {
+    rulesMap[rule.merchantNormalized] = rule.category;
+  }
+
+  return NextResponse.json({
+    transactions: formattedTransactions,
+    summary: {
+      todayTotal,
+      weekTotal,
+      monthTotal,
+      filteredTotal: formattedTransactions.reduce((acc, t) => acc + t.total, 0),
+      filteredCount: formattedTransactions.length,
+    },
+    merchantRules: rulesMap,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  if (!(await isRequestAuthenticated(req))) {
+    return NextResponse.json({ error: "Akses ditolak." }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Body JSON tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const parsed = BatchCreateInputSchema.safeParse(body);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0]?.message || "Data tidak valid.";
+    return NextResponse.json({ error: firstIssue }, { status: 400 });
+  }
+
+  const itemsToInsert =
+    "transactions" in parsed.data ? parsed.data.transactions : [parsed.data];
+
+  const db = await ensureDbReady();
+  const nowUtc = new Date().toISOString();
+  const createdIds: string[] = [];
+
+  for (const item of itemsToInsert) {
+    let utcIso: string;
+    try {
+      utcIso = toUtcIso(item.tanggal_jam);
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Format tanggal_jam tidak valid.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const id = randomUUID();
+    const merchantNorm = normalizeMerchantKey(item.merchant);
+
+    await db.insert(transactions).values({
+      id,
+      merchant: item.merchant.trim(),
+      merchantNormalized: merchantNorm,
+      total: Math.round(item.total),
+      transactionAt: utcIso,
+      category: item.kategori,
+      type: item.jenis,
+      itemsJson: JSON.stringify(item.item ?? []),
+      notes: (item.catatan ?? "").trim(),
+      timeSource: item.sumber_waktu ?? "struk",
+      imageHash: item.image_hash || null,
+      createdAt: nowUtc,
+      updatedAt: nowUtc,
+    });
+
+    // Simpan / perbarui ingatan kategori untuk merchant ini
+    if (item.remember_category !== false && merchantNorm.length > 0) {
+      await db
+        .insert(merchantRules)
+        .values({
+          merchantNormalized: merchantNorm,
+          merchantDisplay: item.merchant.trim(),
+          category: item.kategori,
+          updatedAt: nowUtc,
+        })
+        .onConflictDoUpdate({
+          target: merchantRules.merchantNormalized,
+          set: {
+            merchantDisplay: sql`excluded.merchant_display`,
+            category: sql`excluded.category`,
+            updatedAt: sql`excluded.updated_at`,
+          },
+        });
+    }
+
+    createdIds.push(id);
+  }
+
+  return NextResponse.json({
+    ok: true,
+    createdIds,
+    count: createdIds.length,
+  });
+}

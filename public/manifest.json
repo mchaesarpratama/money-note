@@ -1,0 +1,32 @@
+{
+  "name": "Nota Kas Pribadi — Catatan Keuangan dari Struk",
+  "short_name": "Nota Kas",
+  "description": "Catat pengeluaran otomatis dari foto struk belanja dan bukti transfer, rekap, dan ekspor ke Excel.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8F9F6",
+  "theme_color": "#0D6E52",
+  "lang": "id-ID",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
