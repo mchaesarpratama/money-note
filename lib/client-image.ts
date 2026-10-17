@@ -75,13 +75,28 @@ export async function prepareAndCompressImage(
     });
 
     let { width, height } = img;
-    if (width > maxDimension || height > maxDimension) {
-      if (width >= height) {
-        height = Math.round((height * maxDimension) / width);
-        width = maxDimension;
-      } else {
-        width = Math.round((width * maxDimension) / height);
-        height = maxDimension;
+    const aspectRatio = height / Math.max(1, width);
+
+    // Untuk tangkapan layar scroll panjang (aspect ratio > 2.2):
+    // Jangan batasi berdasarkan tinggi agar lebarnya tidak menciut dan teks tetap tajam!
+    if (aspectRatio > 2.2) {
+      if (width > 1080) {
+        height = Math.round((height * 1080) / width);
+        width = 1080;
+      }
+      if (height > 9000) {
+        width = Math.round((width * 9000) / height);
+        height = 9000;
+      }
+    } else {
+      if (width > maxDimension || height > maxDimension) {
+        if (width >= height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
       }
     }
 
