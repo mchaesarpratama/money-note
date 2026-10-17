@@ -1439,10 +1439,12 @@ export function DashboardClient() {
                           <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px] font-medium">
                             {TRANSACTION_TYPE_LABELS[tx.jenis] || tx.jenis}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px]">
-                            {TIME_SOURCE_LABELS[tx.sumber_waktu] ||
-                              tx.sumber_waktu}
-                          </span>
+                          {tx.sumber_waktu !== "struk" && (
+                            <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px]">
+                              {TIME_SOURCE_LABELS[tx.sumber_waktu] ||
+                                tx.sumber_waktu}
+                            </span>
+                          )}
                         </div>
 
                         <h3 className="text-sm sm:text-base font-bold text-ink truncate">

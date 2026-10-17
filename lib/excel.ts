@@ -188,10 +188,9 @@ export async function generateFinanceExcelBuffer(params: {
     { header: "Jenis", key: "jenis", width: 16 },
     { header: "Total", key: "total", width: 18 },
     { header: "Catatan", key: "catatan", width: 34 },
-    { header: "Sumber Waktu", key: "sumber_waktu", width: 16 },
   ];
 
-  styleHeaderRow(wsTransaksi.getRow(1), 8);
+  styleHeaderRow(wsTransaksi.getRow(1), 7);
 
   if (sorted.length === 0) {
     // Tambahkan 1 baris kosong berformat agar range rumus SUMIFS ($A$2:$A$2) selalu valid
@@ -203,10 +202,9 @@ export async function generateFinanceExcelBuffer(params: {
       "",
       0,
       "Tidak ada transaksi pada periode ini",
-      "",
     ]);
     emptyRow.height = 22;
-    for (let c = 1; c <= 8; c++) {
+    for (let c = 1; c <= 7; c++) {
       styleDataCell(emptyRow.getCell(c), {
         align: c === 6 ? "right" : c <= 2 ? "center" : "left",
       });
@@ -219,8 +217,6 @@ export async function generateFinanceExcelBuffer(params: {
       const jamStr = formatTimeId(tx.transactionAt).replace(".", ":");
       const jenisLabel =
         TRANSACTION_TYPE_LABELS[tx.type as TransactionType] ?? tx.type;
-      const sumberLabel =
-        TIME_SOURCE_LABELS[tx.timeSource as TimeSource] ?? tx.timeSource;
 
       // Gabungkan ringkasan item ke catatan jika catatan kosong dan ada item
       let catatanText = tx.notes || "";
@@ -246,7 +242,6 @@ export async function generateFinanceExcelBuffer(params: {
         jenisLabel,
         tx.total,
         catatanText,
-        sumberLabel,
       ]);
       row.height = 22;
 
@@ -265,14 +260,13 @@ export async function generateFinanceExcelBuffer(params: {
       row.getCell(6).numFmt = RUPIAH_NUMFMT;
 
       styleDataCell(row.getCell(7), { align: "left", shaded });
-      styleDataCell(row.getCell(8), { align: "center", shaded });
     });
   }
 
   const lastTxRow = Math.max(2, sorted.length + 1);
   wsTransaksi.autoFilter = {
     from: { row: 1, column: 1 },
-    to: { row: lastTxRow, column: 8 },
+    to: { row: lastTxRow, column: 7 },
   };
 
   // ==========================================================================
