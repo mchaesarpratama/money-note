@@ -365,7 +365,7 @@ export function DashboardClient() {
       {
         merchant: "RM Padang Sederhana",
         total: 68000,
-        kategori: "Makanan",
+        kategori: "Makanan dan Minuman",
         jenis: "transfer",
         item: [
           { nama: "Nasi Rendang + Sayur", harga: 38000 },

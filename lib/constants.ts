@@ -1,5 +1,5 @@
 export const EXPENSE_CATEGORIES = [
-  "Makanan",
+  "Makanan dan Minuman",
   "Transportasi",
   "Belanja",
   "Tagihan",
@@ -46,7 +46,8 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   uang_masuk: "Uang Masuk (+)",
 };
 
-export const CATEGORY_COLORS: Record<Category, string> = {
+export const CATEGORY_COLORS: Record<string, string> = {
+  "Makanan dan Minuman": "#0D6E52",
   Makanan: "#0D6E52",
   Transportasi: "#1D6FA5",
   Belanja: "#A65E18",

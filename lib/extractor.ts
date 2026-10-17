@@ -94,7 +94,7 @@ Kembalikan HANYA JSON murni (tanpa markdown code fence) dengan format persis:
       "merchant": "Nama toko / nama penerima / nama pengirim uang masuk / nama merchant QRIS",
       "total": 42000,
       "tanggal_jam": "2026-10-16T12:00:00+07:00",
-      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | E-Wallet | Biaya Admin | Tarik Tunai | Lainnya | Pemasukan",
+      "kategori": "Makanan dan Minuman | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | E-Wallet | Biaya Admin | Tarik Tunai | Lainnya | Pemasukan",
       "item": [
         { "nama": "Nama item jika ada", "harga": 20000 }
       ],
@@ -120,7 +120,7 @@ ATURAN WAJIB:
    - "Pemasukan" (KHUSUS untuk uang masuk / bertanda '+' / terima dana / gaji)
    - "Tarik Tunai" (penarikan uang tunai di ATM atau kasir minimarket)
    - "Biaya Admin" (biaya transfer BI-FAST Rp2.500, biaya top-up e-wallet Rp1.000 seperti GoPay/ShopeePay/DANA, biaya transaksi, biaya admin bulanan bank)
-   - "Makanan" (restoran, warung, soto, bakmi, nasi goreng, kafe, kopi, bakery)
+   - "Makanan dan Minuman" (restoran, warung, soto, bakmi, nasi goreng, kafe, kopi, bakery, jajanan, minuman)
    - "Transportasi" (bensin, SPBU, parkir, tol, ojol, motor, servis)
    - "Belanja" (minimarket, supermarket, pakaian, laundry, toko ATK, toko buah)
    - "Tagihan" (listrik PLN, pulsa, internet, BPJS, cicilan, air)
@@ -279,10 +279,20 @@ function normalizeSingleReceiptRaw(raw: Record<string, unknown>): Record<string,
 
   let normalizedCategory = raw.kategori;
   if (typeof normalizedCategory === "string") {
-    const match = CATEGORIES.find(
-      (c) => c.toLowerCase() === (normalizedCategory as string).trim().toLowerCase()
-    );
-    normalizedCategory = match ?? "Lainnya";
+    const rawCatLower = normalizedCategory.trim().toLowerCase();
+    if (
+      rawCatLower === "makanan" ||
+      rawCatLower === "minuman" ||
+      rawCatLower === "makanan & minuman" ||
+      rawCatLower === "makanan dan minuman"
+    ) {
+      normalizedCategory = "Makanan dan Minuman";
+    } else {
+      const match = CATEGORIES.find(
+        (c) => c.toLowerCase() === rawCatLower
+      );
+      normalizedCategory = match ?? "Lainnya";
+    }
   } else {
     normalizedCategory = "Lainnya";
   }

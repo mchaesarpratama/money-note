@@ -43,7 +43,7 @@ export function EditTransactionModal({
     transaction ? toJakartaDateTimeLocalValue(transaction.tanggal_jam) : ""
   );
   const [kategori, setKategori] = useState<Category>(
-    transaction?.kategori ?? "Makanan"
+    transaction?.kategori ?? "Makanan dan Minuman"
   );
   const [jenis, setJenis] = useState<TransactionType>(
     transaction?.jenis ?? "struk_belanja"
@@ -61,7 +61,7 @@ export function EditTransactionModal({
           ? toJakartaDateTimeLocalValue(transaction.tanggal_jam)
           : ""
       );
-      setKategori(transaction.kategori ?? "Makanan");
+      setKategori(transaction.kategori ?? "Makanan dan Minuman");
       setJenis(transaction.jenis ?? "struk_belanja");
       setCatatan(transaction.catatan ?? "");
       setError(null);

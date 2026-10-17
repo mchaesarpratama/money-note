@@ -31,6 +31,10 @@ async function runVerification() {
     "17 Okt 2026, 14.30"
   );
   assert.ok(
+    CATEGORIES.includes("Makanan dan Minuman"),
+    "Kategori Makanan dan Minuman harus terdaftar di CATEGORIES"
+  );
+  assert.ok(
     CATEGORIES.includes("E-Wallet"),
     "Kategori E-Wallet harus terdaftar di CATEGORIES"
   );
@@ -79,7 +83,7 @@ async function runVerification() {
           merchant: "",
           total: 0,
           tanggal_jam: null,
-          kategori: "Makanan",
+          kategori: "Makanan dan Minuman",
           jenis: "struk_belanja",
         });
       }
@@ -88,7 +92,7 @@ async function runVerification() {
         merchant: "Kopi Kenangan Senayan",
         total: 34000,
         tanggal_jam: null,
-        kategori: "Makanan",
+        kategori: "Makanan dan Minuman",
         item: [{ nama: "Kopi Kenangan Mantan", harga: 34000 }],
         jenis: "struk_belanja",
         catatan: "QRIS",
@@ -118,7 +122,7 @@ async function runVerification() {
     .values({
       merchantNormalized: normKey,
       merchantDisplay: "Warung Makan Bahari",
-      category: "Makanan",
+      category: "Makanan dan Minuman",
       updatedAt: new Date().toISOString(),
     })
     .onConflictDoNothing();
@@ -148,7 +152,7 @@ async function runVerification() {
       merchantNormalized: "kopi kenangan",
       total: 25000,
       transactionAt: "2026-10-17T08:00:00.000Z",
-      category: "Makanan",
+      category: "Makanan dan Minuman",
       type: "transfer",
       itemsJson: "[]",
       notes: "QRIS BCA",

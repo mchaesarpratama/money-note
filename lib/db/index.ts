@@ -74,6 +74,8 @@ export async function ensureDbReady(): Promise<LibSQLDatabase<typeof schema>> {
             category TEXT NOT NULL,
             updated_at TEXT NOT NULL
           );`,
+          `UPDATE transactions SET category = 'Makanan dan Minuman' WHERE category = 'Makanan';`,
+          `UPDATE merchant_rules SET category = 'Makanan dan Minuman' WHERE category = 'Makanan';`,
         ],
         "write"
       );
