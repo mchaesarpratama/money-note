@@ -147,10 +147,18 @@ export async function POST(req: NextRequest) {
           extractedDateKey = "";
         }
 
-        const sameCombo = existingTxs.find((t) => {
-          if (t.merchantNormalized !== merchantNorm || t.total !== extracted.total) {
-            return false;
+        function isMerchantMatch(a: string, b: string): boolean {
+          if (a === b) return true;
+          if (a.length >= 6 && b.length >= 6) {
+            if (a.startsWith(b) || b.startsWith(a)) return true;
+            if (a.includes(b) || b.includes(a)) return true;
           }
+          return false;
+        }
+
+        const sameCombo = existingTxs.find((t) => {
+          if (t.total !== extracted.total) return false;
+          if (!isMerchantMatch(t.merchantNormalized, merchantNorm)) return false;
           if (!extractedDateKey) return false;
           try {
             return getJakartaDateKey(t.transactionAt) === extractedDateKey;
@@ -161,13 +169,13 @@ export async function POST(req: NextRequest) {
 
         if (sameCombo) {
           duplikatTerdeteksi = true;
-          alasanDuplikat = `Transaksi "${extracted.merchant}" (${formatRupiah(extracted.total)}) pada tanggal ${formatDateTimeId(sameCombo.transactionAt)} sudah tercatat di database.`;
+          alasanDuplikat = `Transaksi serupa "${extracted.merchant}" (${formatRupiah(extracted.total)}) pada tanggal ${formatDateTimeId(sameCombo.transactionAt)} sudah tercatat di database.`;
         } else {
           // Cek apakah di daftar batch ini sudah ada item yang identik
           const duplicateInBatch = processedList.find((p) => {
-            if (normalizeMerchantKey(p.merchant) !== merchantNorm || p.total !== extracted.total) {
-              return false;
-            }
+            if (p.total !== extracted.total) return false;
+            const pNorm = normalizeMerchantKey(p.merchant);
+            if (!isMerchantMatch(pNorm, merchantNorm)) return false;
             if (!extractedDateKey) return false;
             try {
               return getJakartaDateKey(p.tanggal_jam) === extractedDateKey;
