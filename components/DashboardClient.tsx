@@ -17,6 +17,8 @@ import {
   Check,
   Clock,
   Edit3,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   ImagePlus,
   ListFilter,
@@ -183,6 +185,24 @@ export function DashboardClient() {
   const [initialBalanceModalOpen, setInitialBalanceModalOpen] = useState(false);
   const [initialBalanceInput, setInitialBalanceInput] = useState("");
   const [savingBalance, setSavingBalance] = useState(false);
+  const [isBalanceHidden, setIsBalanceHidden] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("nota_kas_hide_balance");
+      if (saved === "true") setIsBalanceHidden(true);
+    } catch {}
+  }, []);
+
+  function toggleHideBalance() {
+    setIsBalanceHidden((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("nota_kas_hide_balance", String(next));
+      } catch {}
+      return next;
+    });
+  }
 
   function showToast(msg: string) {
     setToastMessage(msg);
@@ -1225,8 +1245,23 @@ export function DashboardClient() {
                   <Wallet className="w-3.5 h-3.5" />
                   <span>Sisa Uang Riil (Saldo Kas)</span>
                 </div>
-                <div className="mt-2 text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">
-                  {formatRupiah(summary.realBalance)}
+                <div className="mt-2 flex items-center gap-2.5">
+                  <div className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">
+                    {isBalanceHidden ? "Rp ••••••••" : formatRupiah(summary.realBalance)}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleHideBalance}
+                    title={isBalanceHidden ? "Tampilkan nominal" : "Sensor nominal (Privasi)"}
+                    aria-label={isBalanceHidden ? "Tampilkan nominal" : "Sensor nominal"}
+                    className="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 active:scale-90 text-emerald-100 hover:text-white flex items-center justify-center transition-all duration-150 border border-white/20"
+                  >
+                    {isBalanceHidden ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
                 </div>
               </div>
 
@@ -1247,25 +1282,17 @@ export function DashboardClient() {
               </button>
             </div>
 
-            <div className="mt-4 pt-3.5 border-t border-white/20 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 text-xs relative z-10">
+            <div className="mt-4 pt-3.5 border-t border-white/20 grid grid-cols-2 gap-3 sm:gap-6 text-xs relative z-10">
               <div>
                 <div className="text-emerald-100/80 text-[11px] font-medium">Total Pemasukan</div>
                 <div className="font-mono font-bold text-emerald-200 mt-0.5 text-xs sm:text-sm truncate">
-                  +{formatRupiah(summary.allTimeIncome)}
+                  {isBalanceHidden ? "+Rp ••••••••" : `+${formatRupiah(summary.allTimeIncome)}`}
                 </div>
               </div>
               <div>
                 <div className="text-emerald-100/80 text-[11px] font-medium">Total Pengeluaran</div>
                 <div className="font-mono font-bold text-rose-200 mt-0.5 text-xs sm:text-sm truncate">
-                  -{formatRupiah(summary.allTimeExpense)}
-                </div>
-              </div>
-              <div className="col-span-2 sm:col-span-1">
-                <div className="text-emerald-100/80 text-[11px] font-medium">Saldo Awal Pokok</div>
-                <div className="font-mono font-bold text-white mt-0.5 text-xs sm:text-sm truncate">
-                  {summary.initialBalance > 0
-                    ? formatRupiah(summary.initialBalance)
-                    : "Rp 0"}
+                  {isBalanceHidden ? "-Rp ••••••••" : `-${formatRupiah(summary.allTimeExpense)}`}
                 </div>
               </div>
             </div>
