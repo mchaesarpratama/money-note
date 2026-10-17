@@ -14,6 +14,7 @@ import {
 import {
   CATEGORIES,
   CATEGORY_COLORS,
+  isIncomeTransaction,
   type Category,
 } from "@/lib/constants";
 import { formatDateId, formatRupiah, getJakartaDateKey } from "@/lib/format";
@@ -24,55 +25,65 @@ interface ChartsPanelProps {
 }
 
 export function ChartsPanel({ transactions }: ChartsPanelProps) {
-  const { categoryData, dailyData, grandTotal } = useMemo(() => {
-    const catTotals = new Map<Category, { total: number; count: number }>();
-    for (const c of CATEGORIES) {
-      catTotals.set(c, { total: 0, count: 0 });
-    }
+  const { categoryData, dailyData, grandTotal, incomeTotal, incomeCount } =
+    useMemo(() => {
+      const catTotals = new Map<Category, { total: number; count: number }>();
+      for (const c of CATEGORIES) {
+        catTotals.set(c, { total: 0, count: 0 });
+      }
 
-    const dailyMap = new Map<string, number>();
-    let sum = 0;
+      const dailyMap = new Map<string, number>();
+      let sum = 0;
+      let incSum = 0;
+      let incCount = 0;
 
-    for (const tx of transactions) {
-      sum += tx.total;
-      const curCat = catTotals.get(tx.kategori) ?? { total: 0, count: 0 };
-      curCat.total += tx.total;
-      curCat.count += 1;
-      catTotals.set(tx.kategori, curCat);
+      for (const tx of transactions) {
+        if (isIncomeTransaction(tx)) {
+          incSum += tx.total;
+          incCount += 1;
+          continue;
+        }
+        sum += tx.total;
+        const curCat = catTotals.get(tx.kategori) ?? { total: 0, count: 0 };
+        curCat.total += tx.total;
+        curCat.count += 1;
+        catTotals.set(tx.kategori, curCat);
 
-      const dateKey = getJakartaDateKey(tx.tanggal_jam);
-      dailyMap.set(dateKey, (dailyMap.get(dateKey) ?? 0) + tx.total);
-    }
+        const dateKey = getJakartaDateKey(tx.tanggal_jam);
+        dailyMap.set(dateKey, (dailyMap.get(dateKey) ?? 0) + tx.total);
+      }
 
-    const catArray = Array.from(catTotals.entries())
-      .map(([kategori, val]) => ({
-        kategori,
-        total: val.total,
-        count: val.count,
-        persen: sum > 0 ? Math.round((val.total / sum) * 1000) / 10 : 0,
-        fill: CATEGORY_COLORS[kategori] || "#0D6E52",
-      }))
-      .filter((item) => item.total > 0)
-      .sort((a, b) => b.total - a.total);
+      const catArray = Array.from(catTotals.entries())
+        .map(([kategori, val]) => ({
+          kategori,
+          total: val.total,
+          count: val.count,
+          persen: sum > 0 ? Math.round((val.total / sum) * 1000) / 10 : 0,
+          fill: CATEGORY_COLORS[kategori] || "#0D6E52",
+        }))
+        .filter((item) => item.total > 0)
+        .sort((a, b) => b.total - a.total);
 
-    const dailyArray = Array.from(dailyMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-14) // Tampilkan maks 14 hari aktif terakhir agar rapi di layar HP
-      .map(([dateKey, total]) => ({
-        dateKey,
-        label: formatDateId(`${dateKey}T12:00:00+07:00`).replace(
-          /\s\d{4}$/,
-          ""
-        ),
-        total,
-      }));
+      const dailyArray = Array.from(dailyMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-14) // Tampilkan maks 14 hari aktif terakhir agar rapi di layar HP
+        .map(([dateKey, total]) => ({
+          dateKey,
+          label: formatDateId(`${dateKey}T12:00:00+07:00`).replace(
+            /\s\d{4}$/,
+            ""
+          ),
+          total,
+        }));
 
-    return {
-      categoryData: catArray,
-      dailyData: dailyArray,
-      grandTotal: sum,
-    };
-  }, [transactions]);
+      return {
+        categoryData: catArray,
+        dailyData: dailyArray,
+        grandTotal: sum,
+        incomeTotal: incSum,
+        incomeCount: incCount,
+      };
+    }, [transactions]);
 
   if (transactions.length === 0) {
     return (
@@ -84,8 +95,44 @@ export function ChartsPanel({ transactions }: ChartsPanelProps) {
     );
   }
 
+  const netCashflow = incomeTotal - grandTotal;
+
   return (
     <div className="space-y-4">
+      {/* Ringkasan Arus Kas (Uang Masuk vs Pengeluaran) */}
+      <section className="bg-paper-card border border-paper-border rounded-2xl p-4 sm:p-5 grid grid-cols-3 gap-2.5">
+        <div>
+          <div className="text-[11px] font-semibold text-ink-muted">
+            Uang Masuk ({incomeCount}x)
+          </div>
+          <div className="mt-1 text-xs sm:text-base font-mono font-bold text-emerald-700 tabular-nums">
+            +{formatRupiah(incomeTotal)}
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] font-semibold text-ink-muted">
+            Pengeluaran
+          </div>
+          <div className="mt-1 text-xs sm:text-base font-mono font-bold text-stamp-red tabular-nums">
+            -{formatRupiah(grandTotal)}
+          </div>
+        </div>
+        <div>
+          <div className="text-[11px] font-semibold text-ink-muted">
+            Selisih Bersih
+          </div>
+          <div
+            className={`mt-1 text-xs sm:text-base font-mono font-bold tabular-nums ${
+              netCashflow >= 0 ? "text-emerald-700" : "text-ink"
+            }`}
+          >
+            {netCashflow >= 0
+              ? `+${formatRupiah(netCashflow)}`
+              : `-${formatRupiah(Math.abs(netCashflow))}`}
+          </div>
+        </div>
+      </section>
+
       {/* Grafik 1: Pengeluaran per Kategori */}
       <section className="bg-paper-card border border-paper-border rounded-2xl p-4 sm:p-5">
         <div className="flex items-baseline justify-between mb-4">
@@ -94,7 +141,7 @@ export function ChartsPanel({ transactions }: ChartsPanelProps) {
               Pengeluaran per Kategori
             </h3>
             <p className="text-xs text-ink-muted">
-              Proporsi dari total {formatRupiah(grandTotal)}
+              Proporsi dari total pengeluaran {formatRupiah(grandTotal)}
             </p>
           </div>
         </div>

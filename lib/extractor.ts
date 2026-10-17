@@ -82,24 +82,24 @@ export class ExtractorError extends Error {
 
 const EXTRACTION_PROMPT = `Kamu adalah asisten akuntansi Indonesia yang sangat ahli dan teliti membaca:
 1. Foto struk kasir fisik / nota belanja (Indomaret, Alfamart, SPBU, restoran, toko, dll.)
-2. Bukti transfer tunggal (screenshot pop-up m-Banking / e-wallet transfer berhasil)
+2. Bukti transfer tunggal (screenshot pop-up m-Banking / e-wallet transfer berhasil, baik uang keluar maupun uang masuk)
 3. SCREENSHOT DAFTAR MUTASI REKENING / RIWAYAT TRANSAKSI E-BANKING (seperti daftar "Semua transaksi" BCA, Mandiri, BRImo, BNI, GoPay, OVO, ShopeePay, Dana, dll.) yang memuat BANYAK transaksi sekaligus dalam satu gambar.
 
 TUGAS UTAMA:
-Ekstrak SEMUA transaksi pengeluaran (yang bertanda minus '-' atau pembayaran QRIS / transfer uang keluar / top up / belanja / biaya admin) yang ada di gambar ini.
+Ekstrak SEMUA transaksi yang ada di gambar ini, baik PENGELUARAN (bertanda minus '-', pembayaran QRIS, transfer keluar, top up, belanja, biaya admin) maupun PEMASUKAN / UANG MASUK (bertanda plus '+', transfer masuk, terima dana, gaji).
 Kembalikan HANYA JSON murni (tanpa markdown code fence) dengan format persis:
 {
   "transaksi": [
     {
-      "merchant": "Nama toko / nama penerima / nama merchant QRIS / nama tujuan top up",
+      "merchant": "Nama toko / nama penerima / nama pengirim uang masuk / nama merchant QRIS",
       "total": 42000,
       "tanggal_jam": "2026-10-16T12:00:00+07:00",
-      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Lainnya",
+      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Lainnya | Pemasukan",
       "item": [
         { "nama": "Nama item jika ada", "harga": 20000 }
       ],
-      "jenis": "struk_belanja | transfer",
-      "catatan": "Catatan singkat, nomor ref, atau metode (misal: Pembayaran QRIS / Top Up GoPay)",
+      "jenis": "struk_belanja | transfer | uang_masuk",
+      "catatan": "Catatan singkat, nomor ref, atau metode (misal: Pembayaran QRIS / Top Up GoPay / Uang Masuk)",
       "gambar_buram": false
     }
   ]
@@ -107,14 +107,16 @@ Kembalikan HANYA JSON murni (tanpa markdown code fence) dengan format persis:
 
 ATURAN WAJIB:
 1. Jika gambar berupa DAFTAR MUTASI BANYAK TRANSAKSI:
-   - Ekstrak SETIAP baris transaksi pengeluaran (atau transfer) menjadi satu objek di dalam array "transaksi". Jangan hanya mengambil satu!
+   - Ekstrak SETIAP baris transaksi (baik uang keluar '-' maupun uang masuk '+') menjadi satu objek di dalam array "transaksi". Jangan hanya mengambil satu!
    - Jika ada header tanggal (misal: "17 Oktober 2026" atau "16 Oktober 2026"), terapkan tanggal tersebut pada transaksi-transaksi di bawahnya.
-   - Jangan masukkan transaksi yang bertanda plus '+' (uang masuk / transfer masuk) kecuali pengguna meminta semua.
+   - Untuk baris transaksi yang bertanda plus '+' (contoh: "+Rp200.000", kredit/CR, atau uang masuk/terima transfer): WAJIB isi "jenis": "uang_masuk" dan "kategori": "Pemasukan".
+   - Untuk baris transaksi yang bertanda minus '-' (contoh: "-Rp42.000", debit/DB, pembayaran QRIS, top up, biaya admin): isi "jenis": "transfer" dan pilih kategori pengeluaran yang sesuai.
 2. Jika gambar berupa STRUK TUNGGAL atau 1 BUKTI TRANSFER TUNGGAL:
    - Array "transaksi" cukup berisi 1 objek transaksi saja.
-3. "total": HARUS angka bulat positif Rupiah (integer) tanpa titik/koma desimal dan tanpa tanda minus. Contoh: "-Rp42.000" -> 42000.
+3. "total": HARUS angka bulat positif Rupiah (integer) tanpa titik/koma desimal dan tanpa tanda minus/plus. Contoh: "-Rp42.000" -> 42000, "+Rp200.000" -> 200000.
 4. "tanggal_jam": Format ISO 8601 dengan offset Asia/Jakarta (+07:00), contoh "2026-10-16T12:00:00+07:00". Jika jam tidak tertulis, gunakan "12:00:00+07:00".
 5. "kategori": Pilih satu yang paling tepat:
+   - "Pemasukan" (KHUSUS untuk uang masuk / bertanda '+' / terima dana / gaji)
    - "Makanan" (restoran, warung, soto, bakmi, nasi goreng, kafe, kopi, bakery)
    - "Transportasi" (bensin, SPBU, parkir, tol, ojol, motor, servis)
    - "Belanja" (minimarket, supermarket, pakaian, laundry, toko ATK, toko buah)
@@ -122,9 +124,12 @@ ATURAN WAJIB:
    - "Hiburan" (bioskop, streaming, game, rekreasi)
    - "Kesehatan" (apotek, klinik, rumah sakit, obat)
    - "Pendidikan" (buku, kursus, sekolah, kuliah)
-   - "Transfer" (top up e-wallet seperti GoPay/ShopeePay/OVO/Dana, transfer antar rekening)
-   - "Lainnya" (biaya admin, atau jika tidak termasuk di atas)
-6. "jenis": "struk_belanja" untuk nota kasir fisik, atau "transfer" untuk pembayaran QRIS / transfer bank / e-wallet.`;
+   - "Transfer" (top up e-wallet seperti GoPay/ShopeePay/OVO/Dana, transfer uang keluar antar rekening)
+   - "Lainnya" (biaya admin, atau pengeluaran lain yang tidak termasuk di atas)
+6. "jenis":
+   - "struk_belanja" untuk nota kasir fisik
+   - "transfer" untuk pembayaran QRIS / transfer keluar / e-wallet keluar
+   - "uang_masuk" untuk uang masuk / bertanda '+' / terima transfer`;
 
 /**
  * Implementasi Provider Gemini Flash (Server-side only)
@@ -259,8 +264,17 @@ function normalizeSingleReceiptRaw(raw: Record<string, unknown>): Record<string,
   }
 
   let normalizedJenis = raw.jenis;
-  if (normalizedJenis !== "struk_belanja" && normalizedJenis !== "transfer") {
+  if (
+    normalizedJenis !== "struk_belanja" &&
+    normalizedJenis !== "transfer" &&
+    normalizedJenis !== "uang_masuk"
+  ) {
     normalizedJenis = "transfer";
+  }
+
+  if (normalizedJenis === "uang_masuk" || normalizedCategory === "Pemasukan") {
+    normalizedJenis = "uang_masuk";
+    normalizedCategory = "Pemasukan";
   }
 
   const rawItems = Array.isArray(raw.item) ? raw.item : [];

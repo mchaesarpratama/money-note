@@ -86,6 +86,11 @@ export async function PATCH(
     );
   }
 
+  const isIncome =
+    data.jenis === "uang_masuk" || data.kategori === "Pemasukan";
+  const finalCategory = isIncome ? "Pemasukan" : data.kategori;
+  const finalType = isIncome ? "uang_masuk" : data.jenis;
+
   await db
     .update(transactions)
     .set({
@@ -93,8 +98,8 @@ export async function PATCH(
       merchantNormalized: merchantNorm,
       total: Math.round(data.total),
       transactionAt: utcIso,
-      category: data.kategori,
-      type: data.jenis,
+      category: finalCategory,
+      type: finalType,
       ...(data.item !== undefined
         ? { itemsJson: JSON.stringify(data.item) }
         : {}),
@@ -106,14 +111,14 @@ export async function PATCH(
     })
     .where(eq(transactions.id, id));
 
-  // Ingat pilihan kategori untuk merchant ini
-  if (merchantNorm.length > 0) {
+  // Ingat pilihan kategori untuk merchant ini (khusus pengeluaran)
+  if (!isIncome && merchantNorm.length > 0) {
     await db
       .insert(merchantRules)
       .values({
         merchantNormalized: merchantNorm,
         merchantDisplay: data.merchant.trim(),
-        category: data.kategori,
+        category: finalCategory,
         updatedAt: nowUtc,
       })
       .onConflictDoUpdate({

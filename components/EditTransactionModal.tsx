@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Save, X } from "lucide-react";
 import {
   CATEGORIES,
+  TRANSACTION_TYPES,
   TRANSACTION_TYPE_LABELS,
   type Category,
   type TimeSource,
@@ -125,7 +126,7 @@ export function EditTransactionModal({
         <form onSubmit={handleSubmit} className="space-y-4 pt-4">
           <div>
             <label className="block text-xs font-semibold text-ink-muted mb-1">
-              Merchant / Penerima
+              Merchant / Penerima / Pengirim
             </label>
             <input
               type="text"
@@ -173,7 +174,15 @@ export function EditTransactionModal({
               </label>
               <select
                 value={kategori}
-                onChange={(e) => setKategori(e.target.value as Category)}
+                onChange={(e) => {
+                  const nextCat = e.target.value as Category;
+                  setKategori(nextCat);
+                  if (nextCat === "Pemasukan") {
+                    setJenis("uang_masuk");
+                  } else if (jenis === "uang_masuk") {
+                    setJenis("transfer");
+                  }
+                }}
                 className="w-full min-h-[46px] px-3 py-2.5 rounded-xl bg-paper-subtle border border-paper-border text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-stamp"
               >
                 {CATEGORIES.map((c) => (
@@ -190,10 +199,18 @@ export function EditTransactionModal({
               </label>
               <select
                 value={jenis}
-                onChange={(e) => setJenis(e.target.value as TransactionType)}
+                onChange={(e) => {
+                  const nextJenis = e.target.value as TransactionType;
+                  setJenis(nextJenis);
+                  if (nextJenis === "uang_masuk") {
+                    setKategori("Pemasukan");
+                  } else if (kategori === "Pemasukan") {
+                    setKategori("Transfer");
+                  }
+                }}
                 className="w-full min-h-[46px] px-3 py-2.5 rounded-xl bg-paper-subtle border border-paper-border text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-stamp"
               >
-                {(["struk_belanja", "transfer"] as const).map((t) => (
+                {TRANSACTION_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {TRANSACTION_TYPE_LABELS[t]}
                   </option>

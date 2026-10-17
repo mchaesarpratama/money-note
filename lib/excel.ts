@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import {
   CATEGORIES,
+  EXPENSE_CATEGORIES,
   TIME_SOURCE_LABELS,
   TRANSACTION_TYPE_LABELS,
   type Category,
@@ -284,18 +285,30 @@ export async function generateFinanceExcelBuffer(params: {
 
   const bulananColumns: Partial<ExcelJS.Column>[] = [
     { header: "Bulan", key: "bulan", width: 20 },
-    ...CATEGORIES.map((cat) => ({
+    ...EXPENSE_CATEGORIES.map((cat) => ({
       header: cat,
       key: `cat_${cat}`,
       width: 17,
     })),
-    { header: "Total Bulanan", key: "total_bulan", width: 20 },
+    { header: "Total Pengeluaran", key: "total_pengeluaran", width: 20 },
+    { header: "Pemasukan", key: "pemasukan", width: 18 },
+    { header: "Selisih Bersih", key: "selisih_bersih", width: 20 },
   ];
   wsBulanan.columns = bulananColumns;
-  const totalBulananCols = bulananColumns.length; // 1 + 9 + 1 = 11 (Kolom K)
+  const totalBulananCols = bulananColumns.length; // 1 + 9 + 3 = 13 (Kolom M)
   styleHeaderRow(wsBulanan.getRow(1), totalBulananCols);
 
   const monthKeys = collectMonthKeys(sorted, fromDate, toDate);
+
+  const expenseColCount = EXPENSE_CATEGORIES.length; // 9
+  const firstCatCol = getExcelColumnLetter(2); // B
+  const lastCatCol = getExcelColumnLetter(1 + expenseColCount); // J
+  const totalExpenseColNumber = 2 + expenseColCount; // K (11)
+  const totalExpenseColLetter = getExcelColumnLetter(totalExpenseColNumber);
+  const incomeColNumber = totalExpenseColNumber + 1; // L (12)
+  const incomeColLetter = getExcelColumnLetter(incomeColNumber);
+  const netColNumber = incomeColNumber + 1; // M (13)
+  const netColLetter = getExcelColumnLetter(netColNumber);
 
   monthKeys.forEach((ym, idx) => {
     const [year, month] = ym.split("-").map(Number);
@@ -311,9 +324,9 @@ export async function generateFinanceExcelBuffer(params: {
     cellBulan.value = monthLabel;
     styleDataCell(cellBulan, { align: "left", bold: true });
 
-    let monthComputedSum = 0;
+    let monthExpenseSum = 0;
 
-    CATEGORIES.forEach((cat, catIdx) => {
+    EXPENSE_CATEGORIES.forEach((cat, catIdx) => {
       const colNumber = catIdx + 2; // Kolom B (2) s/d J (10)
       const colLetter = getExcelColumnLetter(colNumber);
 
@@ -326,7 +339,7 @@ export async function generateFinanceExcelBuffer(params: {
         )
         .reduce((acc, tx) => acc + tx.total, 0);
 
-      monthComputedSum += precalc;
+      monthExpenseSum += precalc;
 
       const formula = `SUMIFS(Transaksi!$F$2:$F$${lastTxRow},Transaksi!$D$2:$D$${lastTxRow},${colLetter}$1,Transaksi!$A$2:$A$${lastTxRow},">="&DATE(${year},${month},1),Transaksi!$A$2:$A$${lastTxRow},"<"&DATE(${nextYear},${nextMonth},1))`;
 
@@ -336,17 +349,46 @@ export async function generateFinanceExcelBuffer(params: {
       cell.numFmt = RUPIAH_NUMFMT;
     });
 
-    const firstCatCol = getExcelColumnLetter(2); // B
-    const lastCatCol = getExcelColumnLetter(1 + CATEGORIES.length); // J
-    const totalColNumber = 2 + CATEGORIES.length; // K (11)
-
-    const cellMonthTotal = row.getCell(totalColNumber);
-    cellMonthTotal.value = {
+    // Kolom Total Pengeluaran
+    const cellMonthExpense = row.getCell(totalExpenseColNumber);
+    cellMonthExpense.value = {
       formula: `SUM(${firstCatCol}${rowNumber}:${lastCatCol}${rowNumber})`,
-      result: monthComputedSum,
+      result: monthExpenseSum,
     };
-    styleDataCell(cellMonthTotal, { align: "right", bold: true, shaded: true });
-    cellMonthTotal.numFmt = RUPIAH_NUMFMT;
+    styleDataCell(cellMonthExpense, {
+      align: "right",
+      bold: true,
+      shaded: true,
+    });
+    cellMonthExpense.numFmt = RUPIAH_NUMFMT;
+
+    // Kolom Pemasukan (SUMIFS Kategori = "Pemasukan")
+    const monthIncomeSum = sorted
+      .filter(
+        (tx) =>
+          tx.category === "Pemasukan" &&
+          getJakartaDateKey(tx.transactionAt).slice(0, 7) === ym
+      )
+      .reduce((acc, tx) => acc + tx.total, 0);
+
+    const incomeFormula = `SUMIFS(Transaksi!$F$2:$F$${lastTxRow},Transaksi!$D$2:$D$${lastTxRow},${incomeColLetter}$1,Transaksi!$A$2:$A$${lastTxRow},">="&DATE(${year},${month},1),Transaksi!$A$2:$A$${lastTxRow},"<"&DATE(${nextYear},${nextMonth},1))`;
+    const cellMonthIncome = row.getCell(incomeColNumber);
+    cellMonthIncome.value = {
+      formula: incomeFormula,
+      result: monthIncomeSum,
+    };
+    styleDataCell(cellMonthIncome, { align: "right", bold: true });
+    cellMonthIncome.numFmt = RUPIAH_NUMFMT;
+
+    // Kolom Selisih Bersih (Pemasukan - Total Pengeluaran)
+    const monthNet = monthIncomeSum - monthExpenseSum;
+    const cellMonthNet = row.getCell(netColNumber);
+    cellMonthNet.value = {
+      formula: `${incomeColLetter}${rowNumber}-${totalExpenseColLetter}${rowNumber}`,
+      result: monthNet,
+    };
+    styleDataCell(cellMonthNet, { align: "right", bold: true, shaded: true });
+    cellMonthNet.numFmt = RUPIAH_NUMFMT;
   });
 
   // Baris Total Keseluruhan di bagian bawah Sheet Ringkasan Bulanan
@@ -359,14 +401,14 @@ export async function generateFinanceExcelBuffer(params: {
   cellGrandLabel.value = "Total Keseluruhan";
   styleDataCell(cellGrandLabel, { align: "left", bold: true, shaded: true });
 
-  let overallTotal = 0;
-  CATEGORIES.forEach((cat, catIdx) => {
+  let overallExpenseTotal = 0;
+  EXPENSE_CATEGORIES.forEach((cat, catIdx) => {
     const colNumber = catIdx + 2;
     const colLetter = getExcelColumnLetter(colNumber);
     const catSum = sorted
       .filter((tx) => tx.category === cat)
       .reduce((acc, tx) => acc + tx.total, 0);
-    overallTotal += catSum;
+    overallExpenseTotal += catSum;
 
     const cell = grandRow.getCell(colNumber);
     cell.value = {
@@ -377,15 +419,33 @@ export async function generateFinanceExcelBuffer(params: {
     cell.numFmt = RUPIAH_NUMFMT;
   });
 
-  const totalColNumber = 2 + CATEGORIES.length;
-  const totalColLetter = getExcelColumnLetter(totalColNumber);
-  const cellOverall = grandRow.getCell(totalColNumber);
-  cellOverall.value = {
-    formula: `SUM(${totalColLetter}2:${totalColLetter}${lastMonthRow})`,
-    result: overallTotal,
+  const overallIncomeTotal = sorted
+    .filter((tx) => tx.category === "Pemasukan")
+    .reduce((acc, tx) => acc + tx.total, 0);
+
+  const cellOverallExpense = grandRow.getCell(totalExpenseColNumber);
+  cellOverallExpense.value = {
+    formula: `SUM(${totalExpenseColLetter}2:${totalExpenseColLetter}${lastMonthRow})`,
+    result: overallExpenseTotal,
   };
-  styleDataCell(cellOverall, { align: "right", bold: true, shaded: true });
-  cellOverall.numFmt = RUPIAH_NUMFMT;
+  styleDataCell(cellOverallExpense, { align: "right", bold: true, shaded: true });
+  cellOverallExpense.numFmt = RUPIAH_NUMFMT;
+
+  const cellOverallIncome = grandRow.getCell(incomeColNumber);
+  cellOverallIncome.value = {
+    formula: `SUM(${incomeColLetter}2:${incomeColLetter}${lastMonthRow})`,
+    result: overallIncomeTotal,
+  };
+  styleDataCell(cellOverallIncome, { align: "right", bold: true, shaded: true });
+  cellOverallIncome.numFmt = RUPIAH_NUMFMT;
+
+  const cellOverallNet = grandRow.getCell(netColNumber);
+  cellOverallNet.value = {
+    formula: `SUM(${netColLetter}2:${netColLetter}${lastMonthRow})`,
+    result: overallIncomeTotal - overallExpenseTotal,
+  };
+  styleDataCell(cellOverallNet, { align: "right", bold: true, shaded: true });
+  cellOverallNet.numFmt = RUPIAH_NUMFMT;
 
   wsBulanan.autoFilter = {
     from: { row: 1, column: 1 },

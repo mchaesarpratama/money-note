@@ -1,4 +1,4 @@
-export const CATEGORIES = [
+export const EXPENSE_CATEGORIES = [
   "Makanan",
   "Transportasi",
   "Belanja",
@@ -10,9 +10,18 @@ export const CATEGORIES = [
   "Lainnya",
 ] as const;
 
+export const CATEGORIES = [
+  ...EXPENSE_CATEGORIES,
+  "Pemasukan",
+] as const;
+
 export type Category = (typeof CATEGORIES)[number];
 
-export const TRANSACTION_TYPES = ["struk_belanja", "transfer"] as const;
+export const TRANSACTION_TYPES = [
+  "struk_belanja",
+  "transfer",
+  "uang_masuk",
+] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
 export const TIME_SOURCES = ["struk", "exif", "upload"] as const;
@@ -27,6 +36,7 @@ export const TIME_SOURCE_LABELS: Record<TimeSource, string> = {
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   struk_belanja: "Struk Belanja",
   transfer: "Bukti Transfer",
+  uang_masuk: "Uang Masuk (+)",
 };
 
 export const CATEGORY_COLORS: Record<Category, string> = {
@@ -39,7 +49,19 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   Pendidikan: "#3B5998",
   Transfer: "#2F6690",
   Lainnya: "#5C6B64",
+  Pemasukan: "#15803D",
 };
+
+export function isIncomeTransaction(tx: {
+  jenis?: string;
+  type?: string;
+  kategori?: string;
+  category?: string;
+}): boolean {
+  const jenis = tx.jenis ?? tx.type;
+  const kategori = tx.kategori ?? tx.category;
+  return jenis === "uang_masuk" || kategori === "Pemasukan";
+}
 
 export function normalizeMerchantKey(merchant: string): string {
   return merchant

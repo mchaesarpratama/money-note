@@ -93,11 +93,15 @@ export async function POST(req: NextRequest) {
     for (const extracted of extractedList) {
       const merchantNorm = normalizeMerchantKey(extracted.merchant);
 
-      // 1. Cek apakah ada preferensi kategori yang diingat untuk merchant ini
+      // 1. Cek apakah ada preferensi kategori yang diingat untuk merchant ini (khusus pengeluaran)
       let kategoriFinal: Category = extracted.kategori;
       let kategoriDiingat = false;
 
-      if (merchantNorm.length > 0) {
+      if (
+        merchantNorm.length > 0 &&
+        extracted.jenis !== "uang_masuk" &&
+        extracted.kategori !== "Pemasukan"
+      ) {
         const ruleRows = await db
           .select()
           .from(merchantRules)
@@ -106,7 +110,8 @@ export async function POST(req: NextRequest) {
 
         if (
           ruleRows.length > 0 &&
-          CATEGORIES.includes(ruleRows[0].category as Category)
+          CATEGORIES.includes(ruleRows[0].category as Category) &&
+          ruleRows[0].category !== "Pemasukan"
         ) {
           kategoriFinal = ruleRows[0].category as Category;
           kategoriDiingat = true;

@@ -30,7 +30,9 @@ import {
 import {
   CATEGORIES,
   TIME_SOURCE_LABELS,
+  TRANSACTION_TYPES,
   TRANSACTION_TYPE_LABELS,
+  isIncomeTransaction,
   normalizeMerchantKey,
   type Category,
   type TimeSource,
@@ -142,7 +144,14 @@ export function DashboardClient() {
     todayTotal: 0,
     weekTotal: 0,
     monthTotal: 0,
+    todayIncome: 0,
+    weekIncome: 0,
+    monthIncome: 0,
+    monthNet: 0,
     filteredTotal: 0,
+    filteredExpense: 0,
+    filteredIncome: 0,
+    filteredNet: 0,
     filteredCount: 0,
   });
   const [merchantRules, setMerchantRules] = useState<Record<string, Category>>(
@@ -395,11 +404,29 @@ export function DashboardClient() {
       prev.map((d) => {
         if (d.draftId !== draftId) return d;
         const updated = { ...d, ...patch };
-        // Jika user mengetik nama merchant yang sudah punya aturan kategori di memori, terapkan otomatis
-        if (patch.merchant !== undefined) {
+        if (patch.kategori !== undefined) {
+          if (patch.kategori === "Pemasukan") {
+            updated.jenis = "uang_masuk";
+          } else if (d.jenis === "uang_masuk") {
+            updated.jenis = "transfer";
+          }
+        }
+        if (patch.jenis !== undefined) {
+          if (patch.jenis === "uang_masuk") {
+            updated.kategori = "Pemasukan";
+          } else if (d.kategori === "Pemasukan") {
+            updated.kategori = "Transfer";
+          }
+        }
+        // Jika user mengetik nama merchant yang sudah punya aturan kategori di memori, terapkan otomatis (khusus pengeluaran)
+        if (
+          patch.merchant !== undefined &&
+          updated.jenis !== "uang_masuk" &&
+          updated.kategori !== "Pemasukan"
+        ) {
           const norm = normalizeMerchantKey(patch.merchant);
           const remembered = merchantRules[norm];
-          if (remembered) {
+          if (remembered && remembered !== "Pemasukan") {
             updated.kategori = remembered;
             updated.kategori_diingat = true;
           } else {
@@ -805,6 +832,12 @@ export function DashboardClient() {
                             </strong>
                           </span>
 
+                          {isIncomeTransaction(draft) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                              Uang Masuk (+)
+                            </span>
+                          )}
+
                           {draft.kategori_diingat && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stamp-light text-stamp text-[11px] font-semibold">
                               Kategori Diingat Otomatis
@@ -857,7 +890,7 @@ export function DashboardClient() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-semibold text-ink-muted mb-1">
-                        Nama Merchant / Toko / Penerima Transfer
+                        Nama Merchant / Toko / Penerima / Pengirim
                       </label>
                       <input
                         type="text"
@@ -942,7 +975,7 @@ export function DashboardClient() {
                         }
                         className="w-full min-h-[46px] px-3 py-2 rounded-xl bg-paper-subtle border border-paper-border text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-stamp focus:bg-white"
                       >
-                        {(["struk_belanja", "transfer"] as const).map((t) => (
+                        {TRANSACTION_TYPES.map((t) => (
                           <option key={t} value={t}>
                             {TRANSACTION_TYPE_LABELS[t]}
                           </option>
@@ -1073,36 +1106,80 @@ export function DashboardClient() {
         )}
 
         {/* ====================================================================
-            3. RINGKASAN TOTAL (Hari Ini, Minggu Ini, Bulan Ini)
+            3. RINGKASAN TOTAL (Hari Ini, Minggu Ini, Bulan Ini + Uang Masuk)
            ==================================================================== */}
-        <section aria-label="Ringkasan pengeluaran">
+        <section aria-label="Ringkasan pengeluaran" className="space-y-2.5">
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
             <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4">
               <div className="text-[11px] font-semibold text-ink-muted">
-                Hari Ini
+                Keluar Hari Ini
               </div>
               <div className="mt-1 text-sm sm:text-lg font-mono font-bold text-ink tabular-nums truncate">
                 {formatRupiah(summary.todayTotal)}
               </div>
+              {summary.todayIncome > 0 && (
+                <div className="mt-0.5 text-[11px] font-mono font-semibold text-emerald-700 truncate">
+                  +{formatRupiah(summary.todayIncome)} masuk
+                </div>
+              )}
             </div>
 
             <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4">
               <div className="text-[11px] font-semibold text-ink-muted">
-                Minggu Ini
+                Keluar Minggu Ini
               </div>
               <div className="mt-1 text-sm sm:text-lg font-mono font-bold text-ink tabular-nums truncate">
                 {formatRupiah(summary.weekTotal)}
               </div>
+              {summary.weekIncome > 0 && (
+                <div className="mt-0.5 text-[11px] font-mono font-semibold text-emerald-700 truncate">
+                  +{formatRupiah(summary.weekIncome)} masuk
+                </div>
+              )}
             </div>
 
             <div className="bg-paper-card border border-paper-border rounded-2xl p-3.5 sm:p-4">
               <div className="text-[11px] font-semibold text-ink-muted">
-                Bulan Ini
+                Keluar Bulan Ini
               </div>
               <div className="mt-1 text-sm sm:text-lg font-mono font-bold text-stamp tabular-nums truncate">
                 {formatRupiah(summary.monthTotal)}
               </div>
+              {summary.monthIncome > 0 && (
+                <div className="mt-0.5 text-[11px] font-mono font-semibold text-emerald-700 truncate">
+                  +{formatRupiah(summary.monthIncome)} masuk
+                </div>
+              )}
             </div>
+          </div>
+
+          <div className="bg-paper-card border border-paper-border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="text-ink-muted">
+                Uang Masuk Bulan Ini:{" "}
+                <strong className="font-mono text-emerald-700">
+                  +{formatRupiah(summary.monthIncome)}
+                </strong>
+              </span>
+              <span className="text-ink-muted">
+                Pengeluaran Bulan Ini:{" "}
+                <strong className="font-mono text-stamp-red">
+                  -{formatRupiah(summary.monthTotal)}
+                </strong>
+              </span>
+            </div>
+            <span className="text-ink-muted">
+              Selisih Bersih:{" "}
+              <strong
+                className={`font-mono ${
+                  summary.monthNet >= 0 ? "text-emerald-700" : "text-ink"
+                }`}
+              >
+                {summary.monthNet >= 0
+                  ? `+${formatRupiah(summary.monthNet)}`
+                  : `-${formatRupiah(Math.abs(summary.monthNet))}`}
+              </strong>
+            </span>
           </div>
         </section>
 
@@ -1240,17 +1317,25 @@ export function DashboardClient() {
                   <option value="Semua">Semua Jenis Bukti</option>
                   <option value="struk_belanja">Struk Belanja</option>
                   <option value="transfer">Bukti Transfer</option>
+                  <option value="uang_masuk">Uang Masuk (+)</option>
                 </select>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-paper-border flex items-center justify-between text-xs text-ink-muted">
+            <div className="pt-2 border-t border-paper-border flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
               <span>
                 Menampilkan <strong>{summary.filteredCount}</strong> transaksi
               </span>
-              <span className="font-mono font-bold text-ink tabular-nums">
-                Total Filter: {formatRupiah(summary.filteredTotal)}
-              </span>
+              <div className="flex flex-wrap items-center gap-3 font-mono font-bold tabular-nums">
+                {summary.filteredIncome > 0 && (
+                  <span className="text-emerald-700">
+                    Masuk: +{formatRupiah(summary.filteredIncome)}
+                  </span>
+                )}
+                <span className="text-ink">
+                  Keluar: {formatRupiah(summary.filteredTotal)}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1268,74 +1353,88 @@ export function DashboardClient() {
               </p>
               <p className="text-xs text-ink-muted max-w-sm mx-auto">
                 Ambil foto struk belanja atau pilih screenshot bukti transfer di
-                atas untuk mulai mencatat pengeluaran otomatis.
+                atas untuk mulai mencatat pengeluaran atau uang masuk otomatis.
               </p>
             </div>
           ) : (
             <div className="space-y-2.5">
-              {transactions.map((tx) => (
-                <article
-                  key={tx.id}
-                  className="bg-paper-card border border-paper-border rounded-2xl p-4 hover:border-stamp/50 transition"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        <span className="px-2 py-0.5 rounded-md bg-stamp-light text-stamp text-[11px] font-bold">
-                          {tx.kategori}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px] font-medium">
-                          {TRANSACTION_TYPE_LABELS[tx.jenis] || tx.jenis}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px]">
-                          {TIME_SOURCE_LABELS[tx.sumber_waktu] ||
-                            tx.sumber_waktu}
-                        </span>
-                      </div>
-
-                      <h3 className="text-sm sm:text-base font-bold text-ink truncate">
-                        {tx.merchant}
-                      </h3>
-
-                      <div className="text-xs font-mono text-ink-muted mt-0.5">
-                        {formatDateTimeId(tx.tanggal_jam)} WIB
-                      </div>
-
-                      {tx.catatan && (
-                        <p className="text-xs text-ink-muted mt-1.5 line-clamp-2">
-                          {tx.catatan}
-                        </p>
-                      )}
-
-                      {tx.item && tx.item.length > 0 && (
-                        <div className="mt-2 pt-2 border-t border-dashed border-paper-border space-y-1">
-                          {tx.item.slice(0, 4).map((it, idx) => (
-                            <div
-                              key={idx}
-                              className="flex justify-between text-[11px] text-ink-muted font-mono tabular-nums"
-                            >
-                              <span className="truncate pr-2">{it.nama}</span>
-                              <span>{formatRupiah(it.harga)}</span>
-                            </div>
-                          ))}
-                          {tx.item.length > 4 && (
-                            <div className="text-[11px] text-ink-muted italic">
-                              +{tx.item.length - 4} item lainnya
-                            </div>
-                          )}
+              {transactions.map((tx) => {
+                const isInc = isIncomeTransaction(tx);
+                return (
+                  <article
+                    key={tx.id}
+                    className="bg-paper-card border border-paper-border rounded-2xl p-4 hover:border-stamp/50 transition"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                              isInc
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-stamp-light text-stamp"
+                            }`}
+                          >
+                            {tx.kategori}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px] font-medium">
+                            {TRANSACTION_TYPE_LABELS[tx.jenis] || tx.jenis}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-paper-subtle text-ink-muted text-[11px]">
+                            {TIME_SOURCE_LABELS[tx.sumber_waktu] ||
+                              tx.sumber_waktu}
+                          </span>
                         </div>
-                      )}
-                    </div>
 
-                    <div className="text-right shrink-0 flex flex-col items-end justify-between gap-3">
-                      <div className="text-base sm:text-lg font-mono font-bold text-ink tabular-nums">
-                        {formatRupiah(tx.total)}
+                        <h3 className="text-sm sm:text-base font-bold text-ink truncate">
+                          {tx.merchant}
+                        </h3>
+
+                        <div className="text-xs font-mono text-ink-muted mt-0.5">
+                          {formatDateTimeId(tx.tanggal_jam)} WIB
+                        </div>
+
+                        {tx.catatan && (
+                          <p className="text-xs text-ink-muted mt-1.5 line-clamp-2">
+                            {tx.catatan}
+                          </p>
+                        )}
+
+                        {tx.item && tx.item.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-dashed border-paper-border space-y-1">
+                            {tx.item.slice(0, 4).map((it, idx) => (
+                              <div
+                                key={idx}
+                                className="flex justify-between text-[11px] text-ink-muted font-mono tabular-nums"
+                              >
+                                <span className="truncate pr-2">{it.nama}</span>
+                                <span>{formatRupiah(it.harga)}</span>
+                              </div>
+                            ))}
+                            {tx.item.length > 4 && (
+                              <div className="text-[11px] text-ink-muted italic">
+                                +{tx.item.length - 4} item lainnya
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setEditingTx(tx)}
+                      <div className="text-right shrink-0 flex flex-col items-end justify-between gap-3">
+                        <div
+                          className={`text-base sm:text-lg font-mono font-bold tabular-nums ${
+                            isInc ? "text-emerald-700" : "text-ink"
+                          }`}
+                        >
+                          {isInc
+                            ? `+${formatRupiah(tx.total)}`
+                            : formatRupiah(tx.total)}
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingTx(tx)}
                           aria-label={`Edit transaksi ${tx.merchant}`}
                           className="min-h-[36px] px-2.5 py-1.5 rounded-lg border border-paper-border bg-paper-subtle hover:bg-paper text-ink text-xs font-semibold inline-flex items-center gap-1"
                         >
@@ -1354,7 +1453,8 @@ export function DashboardClient() {
                     </div>
                   </div>
                 </article>
-              ))}
+              );
+              })}
             </div>
           )}
         </section>

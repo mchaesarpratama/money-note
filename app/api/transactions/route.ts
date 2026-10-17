@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   TIME_SOURCES,
   TRANSACTION_TYPES,
+  isIncomeTransaction,
   normalizeMerchantKey,
 } from "@/lib/constants";
 import { ensureDbReady } from "@/lib/db";
@@ -79,17 +80,25 @@ export async function GET(req: NextRequest) {
   let todayTotal = 0;
   let weekTotal = 0;
   let monthTotal = 0;
+  let todayIncome = 0;
+  let weekIncome = 0;
+  let monthIncome = 0;
 
   for (const row of allRows) {
     const rowDateKey = getJakartaDateKey(row.transactionAt);
+    const isIncome = isIncomeTransaction(row);
+
     if (rowDateKey === todayKey) {
-      todayTotal += row.total;
+      if (isIncome) todayIncome += row.total;
+      else todayTotal += row.total;
     }
     if (rowDateKey >= weekStartKey && rowDateKey <= todayKey) {
-      weekTotal += row.total;
+      if (isIncome) weekIncome += row.total;
+      else weekTotal += row.total;
     }
     if (rowDateKey.slice(0, 7) === monthPrefix) {
-      monthTotal += row.total;
+      if (isIncome) monthIncome += row.total;
+      else monthTotal += row.total;
     }
   }
 
@@ -140,6 +149,16 @@ export async function GET(req: NextRequest) {
     };
   });
 
+  let filteredExpense = 0;
+  let filteredIncome = 0;
+  for (const t of formattedTransactions) {
+    if (isIncomeTransaction(t)) {
+      filteredIncome += t.total;
+    } else {
+      filteredExpense += t.total;
+    }
+  }
+
   const rulesMap: Record<string, string> = {};
   for (const rule of rulesRows) {
     rulesMap[rule.merchantNormalized] = rule.category;
@@ -151,7 +170,14 @@ export async function GET(req: NextRequest) {
       todayTotal,
       weekTotal,
       monthTotal,
-      filteredTotal: formattedTransactions.reduce((acc, t) => acc + t.total, 0),
+      todayIncome,
+      weekIncome,
+      monthIncome,
+      monthNet: monthIncome - monthTotal,
+      filteredTotal: filteredExpense,
+      filteredExpense,
+      filteredIncome,
+      filteredNet: filteredIncome - filteredExpense,
       filteredCount: formattedTransactions.length,
     },
     merchantRules: rulesMap,
@@ -204,6 +230,10 @@ export async function POST(req: NextRequest) {
 
     const id = randomUUID();
     const merchantNorm = normalizeMerchantKey(item.merchant);
+    const isIncome =
+      item.jenis === "uang_masuk" || item.kategori === "Pemasukan";
+    const finalCategory = isIncome ? "Pemasukan" : item.kategori;
+    const finalType = isIncome ? "uang_masuk" : item.jenis;
 
     await db.insert(transactions).values({
       id,
@@ -211,8 +241,8 @@ export async function POST(req: NextRequest) {
       merchantNormalized: merchantNorm,
       total: Math.round(item.total),
       transactionAt: utcIso,
-      category: item.kategori,
-      type: item.jenis,
+      category: finalCategory,
+      type: finalType,
       itemsJson: JSON.stringify(item.item ?? []),
       notes: (item.catatan ?? "").trim(),
       timeSource: item.sumber_waktu ?? "struk",
@@ -221,14 +251,18 @@ export async function POST(req: NextRequest) {
       updatedAt: nowUtc,
     });
 
-    // Simpan / perbarui ingatan kategori untuk merchant ini
-    if (item.remember_category !== false && merchantNorm.length > 0) {
+    // Simpan / perbarui ingatan kategori untuk merchant ini (khusus pengeluaran)
+    if (
+      !isIncome &&
+      item.remember_category !== false &&
+      merchantNorm.length > 0
+    ) {
       await db
         .insert(merchantRules)
         .values({
           merchantNormalized: merchantNorm,
           merchantDisplay: item.merchant.trim(),
-          category: item.kategori,
+          category: finalCategory,
           updatedAt: nowUtc,
         })
         .onConflictDoUpdate({
