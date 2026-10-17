@@ -131,7 +131,7 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
     this.preferredModel = (
       model ??
       process.env.GEMINI_MODEL ??
-      "gemini-2.5-flash"
+      "gemini-3.8-flash"
     ).trim();
   }
 
@@ -156,7 +156,13 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
 
     const genAI = new GoogleGenerativeAI(this.apiKey);
     const modelsToTry = Array.from(
-      new Set([this.preferredModel, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"])
+      new Set([
+        this.preferredModel,
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
+        "gemini-2.5-flash",
+      ])
     );
 
     const prompt =
