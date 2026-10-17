@@ -94,7 +94,7 @@ Kembalikan HANYA JSON murni (tanpa markdown code fence) dengan format persis:
       "merchant": "Nama toko / nama penerima / nama pengirim uang masuk / nama merchant QRIS",
       "total": 42000,
       "tanggal_jam": "2026-10-16T12:00:00+07:00",
-      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Lainnya | Pemasukan",
+      "kategori": "Makanan | Transportasi | Belanja | Tagihan | Hiburan | Kesehatan | Pendidikan | Transfer | Biaya Admin | Lainnya | Pemasukan",
       "item": [
         { "nama": "Nama item jika ada", "harga": 20000 }
       ],
@@ -117,6 +117,7 @@ ATURAN WAJIB:
 4. "tanggal_jam": Format ISO 8601 dengan offset Asia/Jakarta (+07:00), contoh "2026-10-16T12:00:00+07:00". Jika jam tidak tertulis, gunakan "12:00:00+07:00".
 5. "kategori": Pilih satu yang paling tepat:
    - "Pemasukan" (KHUSUS untuk uang masuk / bertanda '+' / terima dana / gaji)
+   - "Biaya Admin" (biaya transfer BI-FAST Rp2.500, biaya top-up e-wallet Rp1.000 seperti GoPay/ShopeePay/DANA, biaya transaksi, biaya admin bulanan bank)
    - "Makanan" (restoran, warung, soto, bakmi, nasi goreng, kafe, kopi, bakery)
    - "Transportasi" (bensin, SPBU, parkir, tol, ojol, motor, servis)
    - "Belanja" (minimarket, supermarket, pakaian, laundry, toko ATK, toko buah)
@@ -124,8 +125,8 @@ ATURAN WAJIB:
    - "Hiburan" (bioskop, streaming, game, rekreasi)
    - "Kesehatan" (apotek, klinik, rumah sakit, obat)
    - "Pendidikan" (buku, kursus, sekolah, kuliah)
-   - "Transfer" (top up e-wallet seperti GoPay/ShopeePay/OVO/Dana, transfer uang keluar antar rekening)
-   - "Lainnya" (biaya admin, atau pengeluaran lain yang tidak termasuk di atas)
+   - "Transfer" (top up saldo pokok e-wallet, transfer uang keluar antar rekening)
+   - "Lainnya" (pengeluaran lain yang tidak termasuk di atas)
 6. "jenis":
    - "struk_belanja" untuk nota kasir fisik
    - "transfer" untuk pembayaran QRIS / transfer keluar / e-wallet keluar

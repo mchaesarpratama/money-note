@@ -7,6 +7,7 @@ export const EXPENSE_CATEGORIES = [
   "Kesehatan",
   "Pendidikan",
   "Transfer",
+  "Biaya Admin",
   "Lainnya",
 ] as const;
 
@@ -48,6 +49,7 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   Kesehatan: "#2A7F62",
   Pendidikan: "#3B5998",
   Transfer: "#2F6690",
+  "Biaya Admin": "#475569",
   Lainnya: "#5C6B64",
   Pemasukan: "#15803D",
 };
