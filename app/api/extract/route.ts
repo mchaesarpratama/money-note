@@ -9,7 +9,7 @@ import {
 } from "@/lib/constants";
 import { ensureDbReady } from "@/lib/db";
 import { merchantRules, transactions } from "@/lib/db/schema";
-import { ExtractorError, extractReceiptFromImage } from "@/lib/extractor";
+import { ExtractorError, extractReceiptsFromImage } from "@/lib/extractor";
 import { formatDateTimeId, formatRupiah } from "@/lib/format";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
