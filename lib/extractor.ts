@@ -159,7 +159,7 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
     this.preferredModel = (
       model ??
       process.env.GEMINI_MODEL ??
-      "gemini-3.8-flash"
+      "gemini-3-flash-preview"
     ).trim();
   }
 
@@ -182,12 +182,15 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
     const modelsToTry = Array.from(
       new Set([
         this.preferredModel,
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
         "gemini-3.7-flash",
         "gemini-3.6-flash",
-        "gemini-2.5-flash",
+        "gemini-flash-latest",
       ])
-    );
+    ).filter((m) => m !== "gemini-2.5-flash");
 
     const prompt =
       attempt > 1
@@ -203,12 +206,15 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
 
     let lastError: unknown = null;
     let hitRateLimit = false;
+    let hitUnavailable = false;
+    const PER_MODEL_TIMEOUT_MS = 14000;
 
     // Coba seluruh kunci API dan model yang tersedia
     for (const key of this.apiKeys) {
       const genAI = new GoogleGenerativeAI(key);
 
       for (const modelName of modelsToTry) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           const model = genAI.getGenerativeModel({
             model: modelName,
@@ -218,7 +224,20 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
             },
           });
 
-          const result = await model.generateContent([prompt, imagePart]);
+          const controller = new AbortController();
+          const result = await Promise.race([
+            model.generateContent([prompt, imagePart], {
+              signal: controller.signal,
+              timeout: PER_MODEL_TIMEOUT_MS,
+            }),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => {
+                controller.abort();
+                reject(new Error(`Timeout after ${PER_MODEL_TIMEOUT_MS}ms (${modelName})`));
+              }, PER_MODEL_TIMEOUT_MS);
+            }),
+          ]);
+
           const text = result.response.text();
           if (!text || !text.trim()) {
             throw new ExtractorError(
@@ -230,32 +249,63 @@ export class GeminiFlashExtractor implements ReceiptExtractorProvider {
         } catch (err: unknown) {
           lastError = err;
           const message = err instanceof Error ? err.message : String(err);
+          const lower = message.toLowerCase();
+
+          if (
+            lower.includes("api_key_invalid") ||
+            lower.includes("api key not valid")
+          ) {
+            // Kunci API ini tidak valid, coba key berikutnya jika ada
+            break;
+          }
 
           if (
             message.includes("429") ||
-            message.toLowerCase().includes("quota") ||
-            message.toLowerCase().includes("rate limit") ||
+            lower.includes("quota") ||
+            lower.includes("rate limit") ||
             message.includes("RESOURCE_EXHAUSTED")
           ) {
-            // Catat bahwa model ini kena rate limit, dan coba model Flash berikutnya yang mungkin masih punya kuota terpisah
             hitRateLimit = true;
             continue;
           }
 
-          if (message.includes("404") || message.includes("not found")) {
+          if (
+            message.includes("503") ||
+            message.includes("502") ||
+            message.includes("500") ||
+            message.includes("504") ||
+            message.includes("404") ||
+            message.includes("UNAVAILABLE") ||
+            lower.includes("high demand") ||
+            lower.includes("overloaded") ||
+            lower.includes("not found") ||
+            lower.includes("no longer available") ||
+            lower.includes("timeout") ||
+            lower.includes("abort")
+          ) {
+            hitUnavailable = true;
             continue;
           }
 
-          // Jika error lain (misal parse error), jangan lanjut model lain dengan key yang sama
-          break;
+          // Untuk error jaringan/SDK tak terduga lainnya, tetap coba model fallback berikutnya
+          continue;
+        } finally {
+          if (timer) clearTimeout(timer);
         }
       }
     }
 
-    if (hitRateLimit) {
+    if (hitRateLimit && !hitUnavailable) {
       throw new ExtractorError(
         "Kuota gratis Gemini API sedang mencapai batas (Rate Limit). Mohon tunggu sekitar 30–60 detik lalu coba lagi.",
         "RATE_LIMIT"
+      );
+    }
+
+    if (hitUnavailable) {
+      throw new ExtractorError(
+        "Server model AI Gemini sedang sibuk/padat sementara. Mohon coba unggah ulang beberapa saat lagi.",
+        "PROVIDER_ERROR"
       );
     }
 
@@ -572,7 +622,12 @@ export async function extractReceiptsFromImage(options: {
         return results;
       }
     } catch (err: unknown) {
-      if (err instanceof ExtractorError && err.code === "RATE_LIMIT") {
+      if (
+        err instanceof ExtractorError &&
+        (err.code === "RATE_LIMIT" ||
+          err.code === "CONFIG_MISSING" ||
+          err.code === "PROVIDER_ERROR")
+      ) {
         throw err;
       }
       if (attempt === 2) {

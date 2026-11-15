@@ -17,6 +17,8 @@ import {
 } from "@/lib/format";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
+export const maxDuration = 60;
+
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB batas aman server
 
 export async function POST(req: NextRequest) {
