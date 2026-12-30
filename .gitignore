@@ -30,7 +30,8 @@ yarn-error.log*
 
 # local env files
 .env
-.env*.local
+.env*
+!.env.example
 
 # vercel
 .vercel
@@ -39,7 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-.vercel
-.env*
-
+# local preview & agent files
 /demo/
+.agents/
+*.xlsx
